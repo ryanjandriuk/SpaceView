@@ -1,14 +1,17 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <regex>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -16,30 +19,35 @@ namespace fs = std::filesystem;
 const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
 const float MIN_P = 0.25f;
 const float MAX_P = 32.f;
-const float MOUSE_SENSITIVITY = 0.002f; // radians per pixel
-const float MAX_PITCH = 1.55f; // just short of straight up
+const float MOUSE_SENSITIVITY = 0.002f;
+const float MAX_PITCH = 1.55f;
 
-struct Space
+struct SpaceComponent
 {
-    std::string name;
-    GLuint program;
+    std::string folder;
+    std::string selected;
+    std::vector<std::string> names;
+    size_t index = 0;
 };
+
+// Order matters: later files can use functions from earlier ones.
+enum { VECTOR_SPACE, METRIC, RAYS, COMPONENT_COUNT };
+using Space = std::array<std::string, COMPONENT_COUNT>;
 
 struct App
 {
-    std::vector<Space> spaces;
-    size_t current = 0;
+    SpaceComponent components[COMPONENT_COUNT] = { { "vector_spaces", "standard" }, { "metrics", "euclidean" }, { "rays", "straight" } };
+    std::map<Space, GLuint> programs;
     bool vsync = true;
 };
 
-// +x is forward, +y is right and +z is up when yaw and pitch are 0.
 struct Camera
 {
     float pos[3] = { 0, 0, 0 };
     float yaw = 0;
     float pitch = 0;
     float focal_length = 1;
-    float axes[3][3]; // forward, right, up
+    float axes[3][3];
 
     Camera() { Turn(0, 0); }
 
@@ -82,22 +90,26 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     {
         char log[4096];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << name << " failed to compile (source 1 is the space file, 0 is raymarch.frag):\n" << log << '\n';
+        std::cerr << name << " failed to compile (source 0 is raymarch.frag, then 1, 2 and 3 are the files named above):\n" << log << '\n';
         glDeleteShader(shader);
         return 0;
     }
     return shader;
 }
 
-GLuint BuildProgram(const fs::path& space_path)
+GLuint BuildProgram(const App& app, const Space& space)
 {
-    std::string name = space_path.filename().string();
-    std::string space = ReadFile(space_path);
-    bool is_metric = std::regex_search(space, std::regex(R"(\bfloat\s+metric\s*\()"));
+    std::string name, files;
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        std::string file = app.components[i].folder + "/" + space[i] + ".glsl";
+        name += (i ? " + " : "") + file;
+        files += std::format("#line 1 {}\n{}\n", i + 1, ReadFile(SHADER_DIR / file));
+    }
 
     std::string fragment = "#version 330 core\n";
-    if (!is_metric) fragment += "#define SPACE_IS_NORM\n";
-    fragment += "#line 1 1\n" + space + "\n#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag");
+    if (!std::regex_search(files, std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
+    fragment += files + "#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag");
 
     GLuint vertex = CompileShader(GL_VERTEX_SHADER, ReadFile(SHADER_DIR / "raymarch.vert"), "raymarch.vert");
     GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
@@ -126,33 +138,70 @@ GLuint BuildProgram(const fs::path& space_path)
     return program;
 }
 
-// Loads every file in shaders/spaces/. A space that fails to compile keeps its last working version.
-void LoadSpaces(App& app)
+std::vector<std::string> ListShaders(const fs::path& folder)
 {
-    std::string selected = app.spaces.empty() ? "euclidean" : app.spaces[app.current].name;
-
-    std::vector<fs::path> paths;
+    std::vector<std::string> names;
     std::error_code error;
-    for (const auto& entry : fs::directory_iterator(SHADER_DIR / "spaces", error))
-        if (entry.path().extension() == ".glsl") paths.push_back(entry.path());
-    std::sort(paths.begin(), paths.end());
+    for (const auto& entry : fs::directory_iterator(folder, error))
+        if (entry.path().extension() == ".glsl") names.push_back(entry.path().stem().string());
+    std::sort(names.begin(), names.end());
+    return names;
+}
 
-    std::vector<Space> loaded;
-    for (const auto& path : paths)
+Space SelectedSpace(const App& app)
+{
+    Space space;
+    for (int i = 0; i < COMPONENT_COUNT; i++) space[i] = app.components[i].names[app.components[i].index];
+    return space;
+}
+
+GLuint CurrentProgram(App& app)
+{
+    Space space = SelectedSpace(app);
+    auto it = app.programs.find(space);
+    if (it == app.programs.end()) it = app.programs.emplace(space, BuildProgram(app, space)).first;
+    return it->second;
+}
+
+void Select(App& app, SpaceComponent& component, int step)
+{
+    size_t count = component.names.size();
+    for (size_t i = 0; i < count; i++)
     {
-        std::string name = path.stem().string();
-        GLuint program = BuildProgram(path);
-        auto old = std::find_if(app.spaces.begin(), app.spaces.end(), [&](const Space& s) { return s.name == name; });
-        if (!program && old != app.spaces.end()) std::swap(program, old->program);
-        if (program) loaded.push_back({ name, program });
+        component.index = (component.index + count + step) % count;
+        if (CurrentProgram(app)) break;
     }
-    if (loaded.empty()) return;
+    component.selected = component.names[component.index];
+}
 
-    for (const Space& space : app.spaces) glDeleteProgram(space.program);
-    app.spaces = loaded;
-    app.current = 0;
-    for (size_t i = 0; i < loaded.size(); i++)
-        if (loaded[i].name == selected) app.current = i;
+bool LoadShaders(App& app)
+{
+    std::vector<std::string> found[COMPONENT_COUNT];
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        found[i] = ListShaders(SHADER_DIR / app.components[i].folder);
+        if (found[i].empty()) return false;
+    }
+
+    auto old_programs = std::exchange(app.programs, {});
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        SpaceComponent& component = app.components[i];
+        component.names = found[i];
+        auto it = std::find(component.names.begin(), component.names.end(), component.selected);
+        component.index = it == component.names.end() ? 0 : it - component.names.begin();
+        component.selected = component.names[component.index];
+    }
+
+    if (!CurrentProgram(app))
+    {
+        Space space = SelectedSpace(app);
+        if (old_programs.contains(space)) std::swap(app.programs[space], old_programs[space]);
+        else for (SpaceComponent& component : app.components)
+            if (!CurrentProgram(app)) Select(app, component, 1);
+    }
+    for (const auto& [space, program] : old_programs) glDeleteProgram(program);
+    return CurrentProgram(app) != 0;
 }
 
 void Render(GLuint program, const Camera& camera, float p, int width, int height)
@@ -163,7 +212,7 @@ void Render(GLuint program, const Camera& camera, float p, int width, int height
     glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, camera.pos);
     glUniformMatrix3fv(glGetUniformLocation(program, "u_camera"), 1, GL_FALSE, &camera.axes[0][0]);
     glUniform1f(glGetUniformLocation(program, "u_focal_length"), camera.focal_length);
-    glUniform1f(glGetUniformLocation(program, "u_p"), p); // ignored by spaces that don't declare it
+    glUniform1f(glGetUniformLocation(program, "u_p"), p);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
@@ -172,10 +221,11 @@ void OnKey(GLFWwindow* window, int key, int, int action, int)
     if (action != GLFW_PRESS) return;
 
     App& app = *static_cast<App*>(glfwGetWindowUserPointer(window));
-    size_t count = app.spaces.size();
-    if (key == GLFW_KEY_RIGHT) app.current = (app.current + 1) % count;
-    if (key == GLFW_KEY_LEFT) app.current = (app.current + count - 1) % count;
-    if (key == GLFW_KEY_R) LoadSpaces(app);
+    if (key == GLFW_KEY_RIGHT) Select(app, app.components[METRIC], 1);
+    if (key == GLFW_KEY_LEFT) Select(app, app.components[METRIC], -1);
+    if (key == GLFW_KEY_TAB) Select(app, app.components[VECTOR_SPACE], 1);
+    if (key == GLFW_KEY_F) Select(app, app.components[RAYS], 1);
+    if (key == GLFW_KEY_R) LoadShaders(app);
     if (key == GLFW_KEY_V) glfwSwapInterval(app.vsync = !app.vsync);
     if (key == GLFW_KEY_ESCAPE) glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
 }
@@ -212,10 +262,9 @@ int main()
     }
 
     App app;
-    LoadSpaces(app);
-    if (app.spaces.empty())
+    if (!LoadShaders(app))
     {
-        std::cerr << "No usable spaces in " << SHADER_DIR / "spaces" << '\n';
+        std::cerr << "No usable shaders in " << SHADER_DIR << '\n';
         glfwTerminate();
         return 1;
     }
@@ -252,7 +301,6 @@ int main()
         camera.focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
         p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
 
-        // Skip the first frame after a click, when the cursor position jumps.
         bool looking = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
         double mouse_x, mouse_y;
         glfwGetCursorPos(window, &mouse_x, &mouse_y);
@@ -264,15 +312,17 @@ int main()
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
-        const Space& space = app.spaces[app.current];
-        Render(space.program, camera, p, width, height);
+        GLuint program = CurrentProgram(app);
+        Render(program, camera, p, width, height);
 
         frames++;
         if (now - last_title >= 0.1)
         {
             int fps = (int)(frames / (now - last_title) + 0.5);
-            bool uses_p = glGetUniformLocation(space.program, "u_p") != -1;
-            std::string label = uses_p ? std::format("{} (p = {:.2f})", space.name, p) : space.name;
+            Space space = SelectedSpace(app);
+            std::string label = space[METRIC];
+            if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", p);
+            label += std::format(" in {}, {} rays", space[VECTOR_SPACE], space[RAYS]);
             glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());
             last_title = now;
             frames = 0;

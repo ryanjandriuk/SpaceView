@@ -1,5 +1,3 @@
-// A metric that is not a norm: distances depend on where you are, not just the difference.
-// Any one-to-one map f gives a valid metric this way.
 vec3 f(vec3 p)
 {
     float angle = 0.35 * p.x;

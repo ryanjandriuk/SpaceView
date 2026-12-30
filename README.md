@@ -1,7 +1,8 @@
 # SpaceView
 
-A GPU raymarcher that renders spheres under different norms and metrics on R³. Changing how
-distance is measured changes what a "sphere" looks like. Rays are straight lines.
+A GPU raymarcher that renders spheres in different three-dimensional spaces. You can change how
+distance is measured (the norm or metric), what adding and scaling mean (the vector space), and the
+path light takes (the rays).
 
 ## Build
 
@@ -16,7 +17,7 @@ build\Release\SpaceView.exe
 
 ## Adding a norm or metric
 
-1. Create a file in `shaders/spaces/`, such as `l4.glsl`. The file name is the name shown in the app.
+1. Create a file in `shaders/metrics/`, such as `l4.glsl`. The file name is the name shown in the app.
 2. Define one function in it: `norm` or `metric`. Helper functions and constants are fine too.
 3. Press R in the app, then Left/Right to select it. No rebuild or C++ change is needed.
 
@@ -74,9 +75,9 @@ See `lp.glsl`.
   the marcher overshoots surfaces.
 - **All white:** anything farther than 100 from the camera, by your measure, is background.
 - **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. A norm
-  file can't use the name `metric`, because the app defines it from your norm.
+  and vector space file can't share names either.
 
-### Included spaces
+### Included norms and metrics
 
 | File | Unit sphere |
 |------|-------------|
@@ -88,14 +89,78 @@ See `lp.glsl`.
 | `l_one_half` | star; breaks the triangle inequality |
 | `twist` | depends on position; a metric that is not a norm |
 
+## Adding a vector space
+
+Create a file in `shaders/vector_spaces/`, press R, then Tab to select it. It defines
+which triples of numbers are vectors, what adding and scaling mean, and how to convert a vector to and from three ordinary numbers, its coordinates:
+
+```glsl
+// velocity.glsl: each component is a speed between -1 and 1, added as in special relativity
+bool contains(vec3 a) { return all(lessThan(abs(a), vec3(1.0))); }
+
+vec3 add(vec3 a, vec3 b) { return (a + b) / (1.0 + a * b); }
+vec3 scale(float k, vec3 a) { return tanh(k * atanh(a)); }
+
+vec3 fromCoords(vec3 c) { return tanh(0.2 * c); }
+vec3 toCoords(vec3 a) { return atanh(a) / 0.2; }
+```
+
+`contains` matters because rays can run out of the space.
+
+Adding and scaling must follow the usual vector space rules. In practice, check that coordinates turn
+them into ordinary arithmetic:
+
+- `toCoords(fromCoords(c)) == c`
+- `toCoords(add(a, b)) == toCoords(a) + toCoords(b)`
+- `toCoords(scale(k, a)) == k * toCoords(a)`
+
+Norms, metrics, the camera and the scene all work in coordinates, so existing norms need no changes.
+
+Spaces look warped because light crosses the raw numbers and ignores the space's own adding. If it
+followed `add` and `scale` instead, every space here would look like `standard`: all
+three-dimensional real vector spaces are R³ with different labels.
+
+| File | Adding | Scaling | Vectors |
+|------|--------|---------|---------|
+| `standard` | `a + b` | `k * a` | all triples |
+| `multiplicative` | `a * b` | `a` to the power `k` | triples of positive numbers; zero is (1, 1, 1) |
+| `cubic` | cube root of `a³ + b³` | cube root of `k`, times `a` | all triples |
+
+## Adding a ray path
+
+Create a file in `shaders/rays/`, press R, then F to select it. It says where light is after leaving
+`origin` in direction `v` for a parameter `t`:
+
+```glsl
+// spiral.glsl: light that twists around the x axis
+vec3 ray(vec3 origin, vec3 v, float t)
+{
+    float angle = 0.1 * t;
+    float c = cos(angle), s = sin(angle);
+    return origin + t * vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
+}
+```
+
+- `ray(origin, v, 0.0)` must be `origin`, and light must start out in the direction `v`.
+- `t` doesn't have to measure distance. The marcher works out how far each step goes.
+- Rays shouldn't double back sharply, or a step can jump over something.
+- The vector space's functions (`add`, `scale`, `fromCoords`, `toCoords`) are available.
+
+| File | Path |
+|------|------|
+| `straight` | straight through the raw numbers |
+| `falling` | curves downward like a thrown ball |
+
 The scene, lighting and marching loop are in `shaders/raymarch.frag`.
 
 ## Controls
 
 | Key | Action |
 |-----|--------|
-| Left / Right | previous / next space |
-| Q / E | decrease / increase p in the `lp` space |
+| Left / Right | previous / next norm or metric |
+| Tab | next vector space |
+| F | next ray path |
+| Q / E | decrease / increase p in the `lp` norm |
 | R | reload shaders |
 | V | toggle vsync |
 | Click, then move the mouse | look around; Esc releases the mouse |

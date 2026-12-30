@@ -1,5 +1,3 @@
-// p = 1 is taxicab, 2 is euclidean, and large p approaches chebyshev.
-// Below 1 it breaks the triangle inequality, so the marcher can overshoot surfaces.
 uniform float u_p;
 
 float norm(vec3 v)

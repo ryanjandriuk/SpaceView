@@ -1,4 +1,3 @@
-// Breaks the triangle inequality, so the marcher can overshoot surfaces.
 float norm(vec3 v)
 {
     v = sqrt(abs(v));

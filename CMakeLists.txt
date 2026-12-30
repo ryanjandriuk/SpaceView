@@ -10,7 +10,6 @@ add_executable(SpaceView
 
 target_compile_features(SpaceView PRIVATE cxx_std_20)
 
-# Shaders are read from the source tree so they can be edited without rebuilding.
 target_compile_definitions(SpaceView PRIVATE SPACEVIEW_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
 
 target_include_directories(SpaceView SYSTEM PRIVATE
