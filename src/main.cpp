@@ -61,12 +61,6 @@ struct Camera
         float turned[3][3] = { { cp * cy, cp * sy, sp }, { -sy, cy, 0 }, { -sp * cy, -sp * sy, cp } };
         std::copy(&turned[0][0], &turned[0][0] + 9, &axes[0][0]);
     }
-
-    void Move(float forward, float right, float up)
-    {
-        for (int i = 0; i < 3; i++) pos[i] += forward * axes[0][i] + right * axes[1][i];
-        pos[2] += up;
-    }
 };
 
 std::string ReadFile(const fs::path& path)
@@ -217,6 +211,39 @@ void Render(GLuint program, const Camera& camera, float p, int width, int height
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
+GLuint CreateMoveFramebuffer()
+{
+    GLuint texture, framebuffer;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 1, 1, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glGenFramebuffers(1, &framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return framebuffer;
+}
+
+void Move(GLuint program, GLuint framebuffer, Camera& camera, float forward, float right, float up)
+{
+    if (!program || (forward == 0 && right == 0 && up == 0)) return;
+
+    float step[3];
+    for (int i = 0; i < 3; i++) step[i] = forward * camera.axes[0][i] + right * camera.axes[1][i];
+    step[2] += up;
+
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glViewport(0, 0, 1, 1);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "u_moving"), GL_TRUE);
+    glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, camera.pos);
+    glUniform3fv(glGetUniformLocation(program, "u_step"), 1, step);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glReadPixels(0, 0, 1, 1, GL_RGB, GL_FLOAT, camera.pos);
+    glUniform1i(glGetUniformLocation(program, "u_moving"), GL_FALSE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 void OnKey(GLFWwindow* window, int key, int, int action, int)
 {
     if (action != GLFW_PRESS) return;
@@ -281,6 +308,8 @@ int main()
     glGenVertexArrays(1, &vertex_array);
     glBindVertexArray(vertex_array);
 
+    GLuint move_framebuffer = CreateMoveFramebuffer();
+
     Camera camera;
     float p = 2.f;
 
@@ -299,7 +328,15 @@ int main()
         auto axis = [&](int positive, int negative) {
             return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time;
         };
-        camera.Move(axis(GLFW_KEY_W, GLFW_KEY_S), axis(GLFW_KEY_D, GLFW_KEY_A), axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL));
+        GLuint program = CurrentProgram(app);
+        Move(
+            program,
+            move_framebuffer,
+            camera,
+            axis(GLFW_KEY_W, GLFW_KEY_S),
+            axis(GLFW_KEY_D, GLFW_KEY_A),
+            axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL)
+        );
         camera.focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
         p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
 
@@ -314,7 +351,6 @@ int main()
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
-        GLuint program = CurrentProgram(app);
         Render(program, camera, p, width, height);
 
         frames++;

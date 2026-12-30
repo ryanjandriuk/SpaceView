@@ -2,6 +2,8 @@ uniform vec2 u_resolution;
 uniform vec3 u_cam_pos;
 uniform mat3 u_camera;
 uniform float u_focal_length;
+uniform bool u_moving;
+uniform vec3 u_step;
 
 out vec4 frag_color;
 
@@ -184,8 +186,21 @@ vec3 trace(vec3 origin, vec3 v)
     return color / (1.0 - weight);
 }
 
+vec3 movedCamera()
+{
+    vec3 from = fromCoords(u_cam_pos);
+    vec3 to = add(from, fromCoords(u_step));
+    return contains(from) && contains(to) ? toCoords(to) : u_cam_pos + u_step;
+}
+
 void main()
 {
+    if (u_moving)
+    {
+        frag_color = vec4(movedCamera(), 1.0);
+        return;
+    }
+
     g_light = fromCoords(LIGHT.xyz);
 
     vec2 uv = (gl_FragCoord.xy * 2.0 - u_resolution) / u_resolution.y;
