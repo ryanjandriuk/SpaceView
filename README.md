@@ -20,8 +20,8 @@ The `grid` scene from the same camera position. Only the space, rays or norm cha
 
 ## Build
 
-Requires Windows x64, CMake 3.20+, Visual Studio 2022 and OpenGL 3.3. GLFW and glad are in
-`third_party/`.
+Requires Windows x64, CMake 3.20+, Visual Studio 2022 and OpenGL 3.3. The first build downloads GLFW,
+so it needs an internet connection.
 
 ```
 cmake -B build -G "Visual Studio 17 2022" -A x64
