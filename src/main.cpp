@@ -92,6 +92,27 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     return shader;
 }
 
+std::string StripComments(const std::string& source)
+{
+    std::string code;
+    size_t i = 0;
+    while (i < source.size())
+    {
+        bool line = source.compare(i, 2, "//") == 0;
+        bool block = source.compare(i, 2, "/*") == 0;
+        if (!line && !block)
+        {
+            code += source[i++];
+            continue;
+        }
+        size_t end = source.find(line ? "\n" : "*/", i + 2);
+        if (end == std::string::npos) break;
+        i = line ? end : end + 2;
+        code += ' ';
+    }
+    return code;
+}
+
 GLuint BuildProgram(const App& app, const Space& space)
 {
     std::string name, files;
@@ -104,7 +125,7 @@ GLuint BuildProgram(const App& app, const Space& space)
     }
 
     std::string fragment = "#version 330 core\n";
-    if (!std::regex_search(files, std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
+    if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
     fragment += files;
 
     GLuint vertex = CompileShader(GL_VERTEX_SHADER, ReadFile(SHADER_DIR / "raymarch.vert"), "raymarch.vert");
