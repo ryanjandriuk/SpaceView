@@ -63,7 +63,6 @@ If it looks wrong:
 | `standard` | ordinary flat space |
 | `hyperbolic` | curved so there is more room the further out you go |
 | `spherical` | curved so light eventually comes back around |
-| `multiplicative`, `cubic` | flat, but with different rules for adding; only `falling` rays show a difference |
 
 | Rays | Path |
 |------|------|
