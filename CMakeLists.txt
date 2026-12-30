@@ -1,18 +1,20 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpaceView LANGUAGES CXX)
+project(SpaceView LANGUAGES C CXX)
 
 find_package(OpenGL REQUIRED)
 
 add_executable(SpaceView
     src/main.cpp
-    src/Math/CommonMath.cpp
+    third_party/glad/src/glad.c
 )
 
 target_compile_features(SpaceView PRIVATE cxx_std_20)
 
-target_include_directories(SpaceView PRIVATE src)
+# Shaders are read from the source tree so they can be edited without rebuilding.
+target_compile_definitions(SpaceView PRIVATE SPACEVIEW_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+
 target_include_directories(SpaceView SYSTEM PRIVATE
-    third_party/eigen
+    third_party/glad/include
     third_party/glfw/include
 )
 

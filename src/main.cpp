@@ -1,85 +1,145 @@
-#include "Math/CommonMath.h"
+#include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <algorithm>
-#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <vector>
 
-using namespace Winston::Math;
+namespace fs = std::filesystem;
 
-void DrawPixel(int x_pos, int y_pos, Vector3 color) 
+const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
+
+struct Space
 {
-    glColor3f(color.x(), color.y(), color.z());
-    glVertex2i(x_pos, y_pos);
+    std::string name;
+    GLuint program;
+};
+
+struct App
+{
+    std::vector<Space> spaces;
+    size_t current = 0;
+    bool vsync = true;
+};
+
+std::string ReadFile(const fs::path& path)
+{
+    std::ifstream file(path);
+    std::stringstream text;
+    text << file.rdbuf();
+    return text.str();
 }
 
-unsigned long long GetTime()
+GLuint CompileShader(GLenum type, const std::string& source, const std::string& name)
 {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
-}
+    GLuint shader = glCreateShader(type);
+    const char* text = source.c_str();
+    glShaderSource(shader, 1, &text, nullptr);
+    glCompileShader(shader);
 
-inline float Sphere(Vector3 pos, Vector3 orig, float r, NormedSpace<Vector3, float>& ms)
-{
-    return ms.Subtract(ms.Metric(pos, orig), r);
-}
-
-float spherer = 1;
-
-Vector3 sphere1_pos(4, 2, -1);
-Vector3 sphere2_pos(4, 3, 1);
-Vector3 sphere3_pos(4, -3, 2);
-Vector3 sphere4_pos(3, 0, 0);
-Vector3 sphere5_pos(4.4, 0, 1.5);
-float GetDist(Vector3& point, NormedSpace<Vector3, float>& ips)
-{
-    float s1 = Sphere(point, sphere1_pos, 1, ips);
-    float s2 = Sphere(point, sphere2_pos, 0.9, ips);
-    float s3 = Sphere(point, sphere3_pos, 1.1, ips);
-    float s4 = Sphere(point, sphere4_pos, 0.8, ips);
-    float s5 = Sphere(point, sphere5_pos, 0.65, ips);
-
-    float min = std::min({ s1, s2, s3, s4, s5 });
-
-    return min;
-}
-
-
-Vector3 RayMarch(Vector3 origin, Vector3 direction, NormedSpace<Vector3, float>& ips)
-{
-
-    float total_dist = 0;
-    int i = 0;
-    Vector3 current_point = origin;
-    
-    for (; i < 200; i++)
+    GLint ok;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok)
     {
-        current_point = ips.Add(origin, ips.Scale(total_dist, direction));
-        float ds = GetDist(current_point, ips);
-
-        if (ds < 0.00001f) break;
-
-        // total_dist += ds * (ds/d(p0, p0 + ds * dir))
-        // do this to correct for dir not being a normalized vector
-        total_dist = ips.Add(total_dist, ds);
-        
-        if (total_dist > 100.f) break;
-
+        char log[4096];
+        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+        std::cerr << name << " failed to compile (source 1 is the space file, 0 is raymarch.frag):\n" << log << '\n';
+        glDeleteShader(shader);
+        return 0;
     }
-
-    current_point = ips.Add(origin, ips.Scale(total_dist, direction));
-    float end_dist = ips.Metric(origin, current_point);
-    if (end_dist > 100.f)
-    {
-        return Vector3(1, 1, 1);
-    }
-
-    //return Vector3((float)i / 100.0f, (float)i / 100.0f, (float)i / 100.0f);
-    return Vector3((float)end_dist * end_dist /100.0f, (float)end_dist * end_dist / 100.0f, (float)end_dist * end_dist / 100.0f);
+    return shader;
 }
 
-void OnWindowResize(GLFWwindow*, int width, int height)
+GLuint BuildProgram(const fs::path& space_path)
+{
+    std::string name = space_path.filename().string();
+    std::string space = ReadFile(space_path);
+    bool is_metric = std::regex_search(space, std::regex(R"(\bfloat\s+metric\s*\()"));
+
+    std::string fragment = "#version 330 core\n";
+    if (!is_metric) fragment += "#define SPACE_IS_NORM\n";
+    fragment += "#line 1 1\n" + space + "\n#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag");
+
+    GLuint vertex = CompileShader(GL_VERTEX_SHADER, ReadFile(SHADER_DIR / "raymarch.vert"), "raymarch.vert");
+    GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
+
+    GLuint program = 0;
+    if (vertex && fragment_shader)
+    {
+        program = glCreateProgram();
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment_shader);
+        glLinkProgram(program);
+
+        GLint ok;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok)
+        {
+            char log[4096];
+            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+            std::cerr << name << " failed to link:\n" << log << '\n';
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    glDeleteShader(vertex);
+    glDeleteShader(fragment_shader);
+    return program;
+}
+
+// Loads every file in shaders/spaces/. A space that fails to compile keeps its last working version.
+void LoadSpaces(App& app)
+{
+    std::string selected = app.spaces.empty() ? "euclidean" : app.spaces[app.current].name;
+
+    std::vector<fs::path> paths;
+    std::error_code error;
+    for (const auto& entry : fs::directory_iterator(SHADER_DIR / "spaces", error))
+        if (entry.path().extension() == ".glsl") paths.push_back(entry.path());
+    std::sort(paths.begin(), paths.end());
+
+    std::vector<Space> loaded;
+    for (const auto& path : paths)
+    {
+        std::string name = path.stem().string();
+        GLuint program = BuildProgram(path);
+        auto old = std::find_if(app.spaces.begin(), app.spaces.end(), [&](const Space& s) { return s.name == name; });
+        if (!program && old != app.spaces.end()) std::swap(program, old->program);
+        if (program) loaded.push_back({ name, program });
+    }
+    if (loaded.empty()) return;
+
+    for (const Space& space : app.spaces) glDeleteProgram(space.program);
+    app.spaces = loaded;
+    app.current = 0;
+    for (size_t i = 0; i < loaded.size(); i++)
+        if (loaded[i].name == selected) app.current = i;
+}
+
+void Render(GLuint program, const float cam_pos[3], float focal_length, int width, int height)
 {
     glViewport(0, 0, width, height);
+    glUseProgram(program);
+    glUniform2f(glGetUniformLocation(program, "u_resolution"), (float)width, (float)height);
+    glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, cam_pos);
+    glUniform1f(glGetUniformLocation(program, "u_focal_length"), focal_length);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void OnKey(GLFWwindow* window, int key, int, int action, int)
+{
+    if (action != GLFW_PRESS) return;
+
+    App& app = *static_cast<App*>(glfwGetWindowUserPointer(window));
+    size_t count = app.spaces.size();
+    if (key == GLFW_KEY_RIGHT) app.current = (app.current + 1) % count;
+    if (key == GLFW_KEY_LEFT) app.current = (app.current + count - 1) % count;
+    if (key == GLFW_KEY_R) LoadSpaces(app);
+    if (key == GLFW_KEY_V) glfwSwapInterval(app.vsync = !app.vsync);
 }
 
 int main()
@@ -90,9 +150,10 @@ int main()
         return 1;
     }
 
-    int window_width = 640;
-    int window_height = 480;
-    GLFWwindow* window = glfwCreateWindow(window_width, window_height, "SpaceView", nullptr, nullptr);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    GLFWwindow* window = glfwCreateWindow(640, 480, "SpaceView", nullptr, nullptr);
     if (!window)
     {
         std::cerr << "Could not create window\n";
@@ -100,109 +161,65 @@ int main()
         return 1;
     }
     glfwMakeContextCurrent(window);
-    glfwSwapInterval(0);
-    glfwSetFramebufferSizeCallback(window, OnWindowResize);
+    if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
+    {
+        std::cerr << "Failed to load OpenGL\n";
+        glfwTerminate();
+        return 1;
+    }
 
-    NormedSpace<Vector3, float>& ips = EuclideanNormR3;
+    App app;
+    LoadSpaces(app);
+    if (app.spaces.empty())
+    {
+        std::cerr << "No usable spaces in " << SHADER_DIR / "spaces" << '\n';
+        glfwTerminate();
+        return 1;
+    }
+    glfwSetWindowUserPointer(window, &app);
+    glfwSetKeyCallback(window, OnKey);
+    glfwSwapInterval(app.vsync);
 
-    float aspect_ratio = ips.Divide((float)window_width, window_height);
-    int image_width = window_width;
-    int image_height = window_height;
+    // Core profile requires a bound vertex array even though the shader reads no vertex data.
+    GLuint vertex_array;
+    glGenVertexArrays(1, &vertex_array);
+    glBindVertexArray(vertex_array);
 
+    float cam_pos[3] = { 0, 0, 0 };
     float focal_length = 1.f;
-    float viewport_height = 2.f;
-    float viewport_width = ips.Multiply(viewport_height, aspect_ratio);
-    Vector3 cam_pos(0, 0, 0);
 
-    Vector3 viewport_u(0, viewport_width, 0);
-    Vector3 viewport_v(0, 0, ips.Negate(viewport_height));
-
-    Vector3 pixel_delta_u = ips.Divide(viewport_u, image_width);
-    Vector3 pixel_delta_v = ips.Divide(viewport_v, image_height);
-
-    Vector3 viewport_upper_left = ips.Subtract(ips.Subtract(ips.Add(
-        cam_pos, Vector3(focal_length, 0, 0)),
-        ips.Divide(viewport_u, 2)),
-        ips.Divide(viewport_v, 2));
-
-    Vector3 pixel00_loc = ips.Add(viewport_upper_left, ips.Multiply(0.5f, ips.Add(pixel_delta_u, pixel_delta_v)));
-
-    unsigned long long endOfMeasure = GetTime();
-    unsigned long long startOfMeasure = GetTime();
-    unsigned long long endOfFrame = GetTime();
-    unsigned long long startOfFrame = GetTime();
-    unsigned int framenum = 0;
-    double deltaTime;
+    double last_frame = glfwGetTime();
+    double last_title = last_frame;
+    int frames = 0;
     while (!glfwWindowShouldClose(window))
     {
-        glfwGetWindowSize(window, &window_width, &window_height);
-        startOfFrame = GetTime();
-        deltaTime = (startOfFrame - endOfFrame) / 1000.0;
-        endOfFrame = startOfFrame;
-        framenum++;
-        if (framenum % 10 == 0)
-        {
-            endOfMeasure = GetTime();
-            float time_per_frame = (endOfMeasure - startOfMeasure) / 1000.0 / framenum;
-            std::cout << "FPS: " << 1 / time_per_frame << '\n';
+        double now = glfwGetTime();
+        float delta_time = (float)(now - last_frame);
+        last_frame = now;
 
-            framenum = 0;
-            startOfMeasure = GetTime();
+        auto axis = [&](int positive, int negative) {
+            return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time;
+        };
+        cam_pos[0] += axis(GLFW_KEY_W, GLFW_KEY_S);
+        cam_pos[1] += axis(GLFW_KEY_D, GLFW_KEY_A);
+        cam_pos[2] += axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL);
+        focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
+
+        int width, height;
+        glfwGetFramebufferSize(window, &width, &height);
+        Render(app.spaces[app.current].program, cam_pos, focal_length, width, height);
+
+        frames++;
+        if (now - last_title >= 0.5)
+        {
+            int fps = (int)(frames / (now - last_title) + 0.5);
+            glfwSetWindowTitle(window, ("SpaceView - " + app.spaces[app.current].name + " - " + std::to_string(fps) + " FPS").c_str());
+            last_title = now;
+            frames = 0;
         }
 
-        int W_KEY_STATE = glfwGetKey(window, GLFW_KEY_W);
-        int A_KEY_STATE = glfwGetKey(window, GLFW_KEY_A);
-        int S_KEY_STATE = glfwGetKey(window, GLFW_KEY_S);
-        int D_KEY_STATE = glfwGetKey(window, GLFW_KEY_D);
-        int E_KEY_STATE = glfwGetKey(window, GLFW_KEY_E);
-        int Q_KEY_STATE = glfwGetKey(window, GLFW_KEY_Q);
-        int SPACE_KEY_STATE = glfwGetKey(window, GLFW_KEY_SPACE);
-        int CTRL_KEY_STATE = glfwGetKey(window, GLFW_KEY_LEFT_CONTROL);
-        int UP_KEY_STATE = glfwGetKey(window, GLFW_KEY_UP);
-        int DOWN_KEY_STATE = glfwGetKey(window, GLFW_KEY_DOWN);
-        int LEFT_KEY_STATE = glfwGetKey(window, GLFW_KEY_LEFT);
-        int RIGHT_KEY_STATE = glfwGetKey(window, GLFW_KEY_RIGHT);
-
-        cam_pos.x() += (W_KEY_STATE - S_KEY_STATE) * deltaTime;
-        cam_pos.y() += (D_KEY_STATE - A_KEY_STATE) * deltaTime;
-        cam_pos.z() += (SPACE_KEY_STATE - CTRL_KEY_STATE) * deltaTime;
-        focal_length += (UP_KEY_STATE - DOWN_KEY_STATE) * deltaTime;
-
-        glClear(GL_COLOR_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);
-        glLoadIdentity();
-        glOrtho(0.0f, window_width, window_height, 0.0f, 0.0f, 1.0f);
-        glMatrixMode(GL_MODELVIEW);
-        glBegin(GL_POINTS);
-
-        viewport_upper_left = ips.Subtract(ips.Subtract(ips.Add(
-            cam_pos, Vector3(focal_length, 0, 0)),
-            ips.Divide(viewport_u, 2)),
-            ips.Divide(viewport_v, 2));
-
-        pixel00_loc = ips.Add(viewport_upper_left, ips.Multiply(0.5f, ips.Add(pixel_delta_u, pixel_delta_v)));
-
-        for (int x = 0; x < window_width; x++)
-        {
-            for (int y = 0; y < window_height; y++)
-            {
-                /*Vector2 fragcoord(x, y);
-                Vector2 uv = (fragcoord * 2.f - iResolution) / iResolution.y;
-
-                Vector3 ray_dir = ips.Normalize(Vector3(spherer, -uv.x, -uv.y));*/
-
-                Vector3 pixel_center = pixel00_loc + (x * pixel_delta_u) + (y * pixel_delta_v);
-                Vector3 ray_direction = ips.Normalize(pixel_center - cam_pos);
-
-                Vector3 color = RayMarch(cam_pos, ray_direction, ips);
-                DrawPixel(x, y, color);
-            }
-        }
-
-        glEnd();
         glfwSwapBuffers(window);
         glfwPollEvents();
-
     }
 
     glfwDestroyWindow(window);
