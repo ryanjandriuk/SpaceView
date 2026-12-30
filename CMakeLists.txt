@@ -20,6 +20,7 @@ target_include_directories(SpaceView SYSTEM PRIVATE
 if(MSVC)
     target_compile_definitions(SpaceView PRIVATE NOMINMAX)
     target_link_libraries(SpaceView PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/glfw/lib/glfw3.lib)
+    target_link_options(SpaceView PRIVATE $<$<CONFIG:Debug>:/NODEFAULTLIB:MSVCRT>)
 else()
     find_package(glfw3 REQUIRED)
     target_link_libraries(SpaceView PRIVATE glfw)
