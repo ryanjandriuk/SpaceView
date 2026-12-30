@@ -29,105 +29,29 @@ cmake --build build --config Release
 build\Release\SpaceView.exe
 ```
 
-## Adding a norm or metric
+## Adding your own
 
-1. Create a file in `shaders/metrics/`, such as `l4.glsl`. The file name is the name shown in the app.
-2. Define one function in it: `norm` or `metric`. Helper functions and constants are fine too.
-3. Press R in the app, then Left/Right to select it. No rebuild or C++ change is needed.
+Each folder in `shaders/` has a commented example. Copy it, rename it and edit it, then press R in the
+app to load it. The file name is the name shown in the app. No rebuild or C++ change is needed.
 
-### Norm
+| To add a | Start from | Select with |
+|----------|------------|-------------|
+| norm | `shaders/metrics/example_norm.glsl` | Left / Right |
+| metric | `shaders/metrics/example_metric.glsl` | Left / Right |
+| vector space | `shaders/vector_spaces/example.glsl` | Tab |
+| ray path | `shaders/rays/example.glsl` | F |
+| scene | `shaders/scenes/example.glsl` | C |
 
-Use a norm when distance depends only on the difference between two points. The app uses
-`norm(b - a)` as the distance.
-
-```glsl
-// l4.glsl: a cube with rounded edges
-float norm(vec3 v)
-{
-    v *= v;
-    return pow(dot(v, v), 0.25);
-}
-```
-
-It must satisfy:
-
-- `norm(v)` is 0 only when `v` is zero, and positive otherwise
-- `norm(k * v) == abs(k) * norm(v)`
-- `norm(a + b) <= norm(a) + norm(b)`
-
-### Metric
-
-Use a metric when distance also depends on where the points are. This is slower than a norm.
-An easy way to make a valid one is to warp space with a one-to-one function and measure there:
-
-```glsl
-// wave.glsl: space rippled along x
-vec3 f(vec3 p)
-{
-    p.z += 0.5 * sin(2.0 * p.x);
-    return p;
-}
-
-float metric(vec3 a, vec3 b) { return distance(f(a), f(b)); }
-```
-
-It must satisfy:
-
-- `metric(a, b)` is 0 only when `a == b`, and positive otherwise
-- `metric(a, b) == metric(b, a)`
-- `metric(a, c) <= metric(a, b) + metric(b, c)`
-
-### Adjustable parameter
-
-Declare `uniform float u_p;` in your file to use the value that Q and E slide between 0.25 and 32.
-See `lp.glsl`.
-
-### If it looks wrong
+If it looks wrong:
 
 - **Error in the console:** the line number refers to your file. The last working version stays loaded.
-- **Holes or missing pieces:** the triangle inequality (the last rule in each list) probably fails, so
-  the marcher overshoots surfaces.
+- **Holes or missing pieces:** the norm or metric probably fails the triangle inequality (the last rule
+  in its example), so the marcher overshoots surfaces.
 - **All dark:** light stops after travelling 100, by your measure.
 - **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. The
   selected files can't share names with each other either.
 
-### Included norms and metrics
-
-| File | Unit sphere |
-|------|-------------|
-| `euclidean` | sphere |
-| `chebyshev` | cube |
-| `taxicab` | octahedron |
-| `dodecahedron` | dodecahedron |
-| `lp` | slides from star to octahedron to sphere to cube as p grows; not a norm below p = 1 |
-| `l_one_half` | star; breaks the triangle inequality |
-| `twist` | depends on position; a metric that is not a norm |
-
-## Adding a vector space
-
-Create a file in `shaders/vector_spaces/`, press R, then Tab to select it. It defines
-which triples of numbers are vectors, what adding and scaling mean, and how to convert a vector to and
-from three ordinary numbers, its coordinates:
-
-```glsl
-// velocity.glsl: each component is a speed between -1 and 1, added as in special relativity
-bool contains(vec3 a) { return all(lessThan(abs(a), vec3(1.0))); }
-
-vec3 add(vec3 a, vec3 b) { return (a + b) / (1.0 + a * b); }
-vec3 scale(float k, vec3 a) { return tanh(k * atanh(a)); }
-
-vec3 fromCoords(vec3 c) { return tanh(0.2 * c); }
-vec3 toCoords(vec3 a) { return atanh(a) / 0.2; }
-```
-
-`contains` matters because rays can run out of the space.
-
-Adding and scaling must follow the usual vector space rules. In practice, check that coordinates turn
-them into ordinary arithmetic:
-
-- `toCoords(fromCoords(c)) == c`
-- `toCoords(add(a, b)) == toCoords(a) + toCoords(b)`
-- `toCoords(scale(k, a)) == k * toCoords(a)`
+## Vector spaces
 
 Norms, metrics, the camera and the scene all work in coordinates, so existing norms need no changes.
 
@@ -161,26 +85,7 @@ angles correct, so lighting and reflections need nothing extra.
   space, so expect ragged edges. `twist` measures coordinates directly and ignores the curvature.
 - In `spherical`, light goes all the way around, so reflections can show the far side of a shape.
 
-## Adding a ray path
-
-Create a file in `shaders/rays/`, press R, then F to select it. It says where light is after leaving
-`origin` in direction `v` for a parameter `t`:
-
-```glsl
-// spiral.glsl: light that twists around the x axis
-vec3 ray(vec3 origin, vec3 v, float t)
-{
-    float angle = 0.1 * t;
-    float c = cos(angle), s = sin(angle);
-    return origin + t * vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
-}
-```
-
-- `ray(origin, v, 0.0)` must be `origin`, and light must start out in the direction `v`.
-- `v` is a velocity. Its length is 1 at the camera, but can change after a reflection.
-- `t` doesn't have to measure distance. The marcher works out how far each step goes.
-- Rays shouldn't double back sharply, or a step can jump over something.
-- The vector space's functions (`add`, `scale`, `fromCoords`, `toCoords`) are available.
+## Ray paths
 
 | File | Path |
 |------|------|
@@ -188,22 +93,7 @@ vec3 ray(vec3 origin, vec3 v, float t)
 | `geodesic` | follows the space's own `add`; the shortest path when used with `euclidean` |
 | `falling` | curves downward like a thrown ball |
 
-## Adding a scene
-
-Create a file in `shaders/scenes/`, press R, then C to select it. It says how far a point is from the
-nearest surface, or less than that if the exact distance is hard to find:
-
-```glsl
-// two.glsl: two overlapping spheres
-float scene(vec3 p)
-{
-    return min(sphere(p, vec3(4.0, 0.0, 0.0), 1.0), sphere(p, vec3(4.0, 1.2, 0.5), 0.7));
-}
-```
-
-- `sphere(p, center, radius)` takes the center in coordinates.
-- `distanceBetween(a, b)` uses the selected norm or metric. Its points are vectors, so convert
-  coordinates with `fromCoords` first.
+## Scenes
 
 | File | Shapes |
 |------|--------|
