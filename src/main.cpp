@@ -39,7 +39,12 @@ using Space = std::array<std::string, COMPONENT_COUNT>;
 
 struct App
 {
-    SpaceComponent components[COMPONENT_COUNT] = { { "vector_spaces", "standard" }, { "metrics", "euclidean" }, { "rays", "straight" }, { "scenes", "spheres" } };
+    SpaceComponent components[COMPONENT_COUNT] = {
+        { "vector_spaces", "standard" },
+        { "metrics", "euclidean" },
+        { "rays", "straight" },
+        { "scenes", "spheres" },
+    };
     std::map<Space, GLuint> programs;
     bool vsync = true;
 };
@@ -227,9 +232,15 @@ bool LoadShaders(App& app)
     if (!CurrentProgram(app))
     {
         Space space = SelectedSpace(app);
-        if (old_programs.contains(space)) std::swap(app.programs[space], old_programs[space]);
-        else for (SpaceComponent& component : app.components)
-            if (!CurrentProgram(app)) Select(app, component, 1);
+        if (old_programs.contains(space))
+        {
+            std::swap(app.programs[space], old_programs[space]);
+        }
+        else
+        {
+            for (SpaceComponent& component : app.components)
+                if (!CurrentProgram(app)) Select(app, component, 1);
+        }
     }
     for (const auto& [space, program] : old_programs) glDeleteProgram(program);
     return CurrentProgram(app) != 0;
@@ -361,9 +372,7 @@ int main()
         float delta_time = std::min((float)(now - last_frame), MAX_DELTA_TIME);
         last_frame = now;
 
-        auto axis = [&](int positive, int negative) {
-            return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time;
-        };
+        auto axis = [&](int positive, int negative) { return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time; };
         GLuint program = CurrentProgram(app);
         Move(
             program,

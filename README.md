@@ -92,7 +92,8 @@ See `lp.glsl`.
 ## Adding a vector space
 
 Create a file in `shaders/vector_spaces/`, press R, then Tab to select it. It defines
-which triples of numbers are vectors, what adding and scaling mean, and how to convert a vector to and from three ordinary numbers, its coordinates:
+which triples of numbers are vectors, what adding and scaling mean, and how to convert a vector to and
+from three ordinary numbers, its coordinates:
 
 ```glsl
 // velocity.glsl: each component is a speed between -1 and 1, added as in special relativity
