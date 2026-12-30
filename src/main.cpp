@@ -97,7 +97,8 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     {
         char log[4096];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << name << " failed to compile (source 0 is raymarch.frag, then 1 to 4 are the files named above):\n" << log << '\n';
+        std::cerr << name << " failed to compile (source 0 is raymarch.frag, 1 to 4 are the files named above, 5 is common.glsl):\n"
+                  << log << '\n';
         glDeleteShader(shader);
         return 0;
     }
@@ -128,8 +129,9 @@ std::string StripComments(const std::string& source)
 GLuint BuildProgram(const App& app, const Space& space)
 {
     auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
+    auto common = ReadFile(SHADER_DIR / "common.glsl");
     auto raymarcher = ReadFile(SHADER_DIR / "raymarch.frag");
-    if (!vertex_source || !raymarcher) return 0;
+    if (!vertex_source || !common || !raymarcher) return 0;
 
     std::string name, files;
     for (int i = 0; i < COMPONENT_COUNT; i++)
@@ -139,9 +141,10 @@ GLuint BuildProgram(const App& app, const Space& space)
         if (!source) return 0;
 
         name += (i ? " + " : "") + file;
-        if (i == SCENE) files += "#line 1 0\n" + *raymarcher + "\n";
+        if (i == SCENE) files += std::format("#line 1 {}\n{}\n", COMPONENT_COUNT + 1, *common);
         files += std::format("#line 1 {}\n{}\n", i + 1, *source);
     }
+    files += "#line 1 0\n" + *raymarcher;
 
     std::string fragment = "#version 330 core\n";
     if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";

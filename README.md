@@ -48,8 +48,8 @@ If it looks wrong:
 - **Holes or missing pieces:** the norm or metric probably fails the triangle inequality (the last rule
   in its example), so the marcher overshoots surfaces.
 - **All dark:** light stops after travelling 100, by your measure.
-- **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. The
-  selected files can't share names with each other either.
+- **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag` or
+  `shaders/common.glsl`. The selected files can't share names with each other either.
 
 ## Vector spaces
 
@@ -113,11 +113,22 @@ Light bounces off surfaces and carries on along the selected ray path, in the sa
 is the usual mirror rule, applied to the raw numbers. `REFLECTIVITY` (0 is matte, close to 1 is a
 mirror) and `MAX_BOUNCES` are at the top of `shaders/raymarch.frag`.
 
-## Light
+## Lights
 
-One glowing sphere, `LIGHT`, lights every scene. Its light follows the selected ray path, so shadows
-bend with it. It fades with the square of the distance, measured by the selected norm or metric.
-`LIGHT_POWER`, `LIGHT_COLOR` and `AMBIENT` (the light in shadows) are next to `REFLECTIVITY`.
+Each scene lists its own lights in `LIGHTS`, as many as you like, each with a center, radius, color and
+power:
+
+```glsl
+const Light LIGHTS[] = Light[](
+    Light(vec3(1.6, -0.9, 1.0), 0.2, vec3(1.0, 0.85, 0.6), 8.0),
+    Light(vec3(2.5, 2.2, -0.6), 0.15, vec3(0.3, 0.5, 1.0), 6.0)
+);
+```
+
+Lights are glowing spheres. Their light follows the selected ray path, so shadows bend with it, and it
+fades with the square of the distance, measured by the selected norm or metric. Every light needs its
+own shadow check, so each one slows rendering down. `AMBIENT` (the light in shadows) is next to
+`REFLECTIVITY`.
 
 ## Controls
 

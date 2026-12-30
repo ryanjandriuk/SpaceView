@@ -20,26 +20,10 @@ const float REFLECTIVITY = 0.4;
 
 const vec3 BACKGROUND = vec3(0.004, 0.004, 0.007);
 const vec3 SURFACE_COLOR = vec3(0.15, 0.32, 0.7);
-const vec3 LIGHT_COLOR = vec3(1.0, 0.85, 0.6);
 const float LIGHT_GLOW = 4.0;
-const float LIGHT_POWER = 8.0;
 const float AMBIENT = 0.08;
 
-// xyz = center, w = radius
-const vec4 LIGHT = vec4(1.6, -0.9, 1.0, 0.2);
-
-vec3 g_light;
-
-float scene(vec3 p);
-
-float distanceBetween(vec3 a, vec3 b)
-{
-#ifdef METRIC_IS_NORM
-    return norm(toCoords(add(b, scale(-1.0, a))));
-#else
-    return metric(toCoords(a), toCoords(b));
-#endif
-}
+vec3 g_lights[LIGHTS.length()];
 
 float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rate, out float len)
 {
@@ -60,8 +44,6 @@ float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rat
     return dt;
 }
 
-float sphere(vec3 p, vec3 center, float radius) { return distanceBetween(p, fromCoords(center)) - radius; }
-
 vec3 directionAt(vec3 origin, vec3 v, float t, vec3 p)
 {
     const float h = 0.01;
@@ -75,9 +57,12 @@ vec3 directionAt(vec3 origin, vec3 v, float t, vec3 p)
     return inverse(frame) * (ray(origin, v, t + h) - ray(origin, v, t - h));
 }
 
-float distanceToLight(vec3 p) { return distanceBetween(p, g_light); }
-
-float sceneDistance(vec3 p) { return min(scene(p), distanceToLight(p) - LIGHT.w); }
+float sceneDistance(vec3 p)
+{
+    float d = scene(p);
+    for (int i = 0; i < LIGHTS.length(); i++) d = min(d, distanceBetween(p, g_lights[i]) - LIGHTS[i].radius);
+    return d;
+}
 
 vec3 surfaceNormal(vec3 p)
 {
@@ -134,31 +119,50 @@ bool liftOff(inout vec3 p, vec3 normal)
     return false;
 }
 
-bool isLight(vec3 p) { return distanceToLight(p) - LIGHT.w < NEAR_HIT_DIST; }
-
-vec3 aimAtLight(vec3 p)
+int lightAt(vec3 p)
 {
-    vec3 d = toCoords(add(scale(-1.0, p), g_light));
+    int nearest = -1;
+    float nearest_dist = NEAR_HIT_DIST;
+    for (int i = 0; i < LIGHTS.length(); i++)
+    {
+        float d = distanceBetween(p, g_lights[i]) - LIGHTS[i].radius;
+        if (d < nearest_dist)
+        {
+            nearest = i;
+            nearest_dist = d;
+        }
+    }
+    return nearest;
+}
+
+vec3 aimAt(vec3 p, vec3 target)
+{
+    vec3 d = toCoords(add(scale(-1.0, p), target));
     for (int i = 0; i < 16; i++)
     {
         float t = length(d);
-        vec3 miss = g_light - ray(p, d / t, t);
+        vec3 miss = target - ray(p, d / t, t);
         d += miss;
         if (length(miss) < 0.001) break;
     }
     return normalize(d);
 }
 
-float brightness(vec3 p, vec3 normal)
+vec3 lightReaching(vec3 p, vec3 normal)
 {
-    vec3 v = aimAtLight(p);
-    float facing = dot(normal, v);
-    vec3 hit;
-    float t;
-    if (facing <= 0.0 || !march(p, v, hit, t) || !isLight(hit)) return 0.0;
+    vec3 total = vec3(0.0);
+    for (int i = 0; i < LIGHTS.length(); i++)
+    {
+        vec3 v = aimAt(p, g_lights[i]);
+        float facing = dot(normal, v);
+        vec3 hit;
+        float t;
+        if (facing <= 0.0 || !march(p, v, hit, t) || lightAt(hit) != i) continue;
 
-    float d = distanceToLight(p);
-    return facing * LIGHT_POWER / (d * d);
+        float d = distanceBetween(p, g_lights[i]);
+        total += facing * LIGHTS[i].power / (d * d) * LIGHTS[i].color;
+    }
+    return total;
 }
 
 vec3 trace(vec3 origin, vec3 v)
@@ -171,14 +175,15 @@ vec3 trace(vec3 origin, vec3 v)
         float t;
         if (!march(origin, v, p, t)) return color + weight * BACKGROUND;
 
-        if (isLight(p)) return color + weight * LIGHT_GLOW * LIGHT_COLOR;
+        int light = lightAt(p);
+        if (light >= 0) return color + weight * LIGHT_GLOW * LIGHTS[light].color;
 
         vec3 normal = surfaceNormal(p);
 
         v = reflect(directionAt(origin, v, t, p), normal);
         bool lifted = liftOff(p, normal);
-        float light = lifted ? brightness(p, normal) : 0.0;
-        color += weight * (1.0 - REFLECTIVITY) * SURFACE_COLOR * (AMBIENT + light * LIGHT_COLOR);
+        vec3 received = lifted ? lightReaching(p, normal) : vec3(0.0);
+        color += weight * (1.0 - REFLECTIVITY) * SURFACE_COLOR * (AMBIENT + received);
         weight *= REFLECTIVITY;
         if (!lifted) break;
         origin = p;
@@ -201,7 +206,7 @@ void main()
         return;
     }
 
-    g_light = fromCoords(LIGHT.xyz);
+    for (int i = 0; i < LIGHTS.length(); i++) g_lights[i] = fromCoords(LIGHTS[i].center);
 
     vec2 uv = (gl_FragCoord.xy * 2.0 - u_resolution) / u_resolution.y;
     vec3 view = u_camera * vec3(u_focal_length, uv);

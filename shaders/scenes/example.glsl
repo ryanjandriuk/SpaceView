@@ -1,5 +1,12 @@
-// Two overlapping spheres.
-//
+// Two overlapping spheres lit by a warm light and a blue one.
+
+// Every scene needs at least one light: center in coordinates, radius, color, power.
+// Each light slows rendering down, because every surface point checks it for shadows.
+const Light LIGHTS[] = Light[](
+    Light(vec3(1.6, -0.9, 1.0), 0.2, vec3(1.0, 0.85, 0.6), 8.0),
+    Light(vec3(2.5, 2.2, -0.6), 0.15, vec3(0.3, 0.5, 1.0), 6.0)
+);
+
 // Returns the distance from p to the nearest surface, or less if the exact distance is hard to find.
 //   sphere(p, center, radius) takes the center in coordinates.
 //   distanceBetween(a, b) uses the selected norm or metric. Convert coordinates with fromCoords first.

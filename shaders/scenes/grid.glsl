@@ -1,3 +1,4 @@
+const Light LIGHTS[] = Light[](Light(vec3(1.6, -0.9, 1.0), 0.2, vec3(1.0, 0.85, 0.6), 8.0));
 const vec3 LOW = vec3(2.0, -3.0, -1.225);
 const vec3 HIGH = vec3(8.0, 3.0, -1.225);
 const float SPACING = 0.5;
