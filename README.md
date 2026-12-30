@@ -63,14 +63,15 @@ If it looks wrong:
 | `standard` | ordinary flat space |
 | `hyperbolic` | curved so there is more room the further out you go |
 | `spherical` | curved so light eventually comes back around |
+| `h2xr` | hyperbolic horizontally, flat vertically (H²×R) |
+| `s2xr` | spherical horizontally, flat vertically (S²×R) |
 
 | Rays | Path |
 |------|------|
 | `geodesic` | the straightest path through the space |
 | `falling` | curves downward like a thrown ball |
 
-`hyperbolic` and `spherical` look best with `euclidean` and `geodesic`. Other norms can leave ragged
-edges.
+The curved spaces look best with `euclidean` and `geodesic`. Other norms can leave ragged edges.
 
 ## Controls
 
@@ -81,7 +82,7 @@ edges.
 | F | next ray path |
 | C | next scene |
 | Q / E | decrease / increase p in the `lp` norm |
-| Z / X | decrease / increase the radius of `spherical` and `hyperbolic` |
+| Z / X | decrease / increase the radius of the curved spaces |
 | R | reload shaders |
 | V | toggle vsync |
 | Click, then move the mouse | look around; Esc releases the mouse |
