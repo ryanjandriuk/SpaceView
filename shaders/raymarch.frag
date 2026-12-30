@@ -5,8 +5,11 @@ uniform float u_focal_length;
 
 out vec4 frag_color;
 
+#ifndef MAX_DIST
+#define MAX_DIST 100.0
+#endif
+
 const int MAX_STEPS = 1000;
-const float MAX_DIST = 100.0;
 const float HIT_DIST = 0.00001;
 const float NEAR_HIT_DIST = 0.01;
 const float LIFT_DIST = 0.001;
@@ -36,10 +39,10 @@ float distanceBetween(vec3 a, vec3 b)
 #endif
 }
 
-float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rate)
+float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rate, out float len)
 {
     float dt = dist * rate;
-    float len = 0.0;
+    len = 0.0;
     for (int i = 0; i < 32; i++)
     {
         vec3 q = ray(origin, v, t + dt);
@@ -56,6 +59,19 @@ float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rat
 }
 
 float sphere(vec3 p, vec3 center, float radius) { return distanceBetween(p, fromCoords(center)) - radius; }
+
+vec3 directionAt(vec3 origin, vec3 v, float t, vec3 p)
+{
+    const float h = 0.01;
+    mat3 frame;
+    for (int i = 0; i < 3; i++)
+    {
+        vec3 axis = vec3(0.0);
+        axis[i] = 1.0;
+        frame[i] = ray(p, axis, h) - ray(p, -axis, h);
+    }
+    return inverse(frame) * (ray(origin, v, t + h) - ray(origin, v, t - h));
+}
 
 float distanceToLight(vec3 p) { return distanceBetween(p, g_light); }
 
@@ -78,6 +94,7 @@ bool march(vec3 origin, vec3 v, out vec3 p, out float t)
 {
     float dist = MAX_DIST;
     float rate = 0.01 / max(distanceBetween(origin, ray(origin, v, 0.01)), 1e-6);
+    float travelled = 0.0;
     p = origin;
     t = 0.0;
     for (int i = 0; i < MAX_STEPS; i++)
@@ -86,11 +103,14 @@ bool march(vec3 origin, vec3 v, out vec3 p, out float t)
         if (!contains(p)) return false;
         dist = sceneDistance(p);
         if (dist < HIT_DIST) break;
-        if (distanceBetween(origin, p) > MAX_DIST) return false;
+        if (travelled > MAX_DIST) return false;
 
-        float next = t + safeStep(origin, v, t, p, dist, rate);
+        float len;
+        float next = t + safeStep(origin, v, t, p, dist, rate, len);
         if (next == t) break;
+        if (len < 0.001 * dist) return false;
         t = next;
+        travelled += len;
     }
     return dist < NEAR_HIT_DIST;
 }
@@ -100,7 +120,7 @@ bool liftOff(inout vec3 p, vec3 normal)
     float height = LIFT_DIST;
     for (int i = 0; i < 10; i++)
     {
-        vec3 q = p + height * normal;
+        vec3 q = ray(p, normal, height);
         if (!contains(q)) return false;
         if (sceneDistance(q) > LIFT_DIST)
         {
@@ -116,7 +136,7 @@ bool isLight(vec3 p) { return distanceToLight(p) - LIGHT.w < NEAR_HIT_DIST; }
 
 vec3 aimAtLight(vec3 p)
 {
-    vec3 d = g_light - p;
+    vec3 d = toCoords(add(scale(-1.0, p), g_light));
     for (int i = 0; i < 16; i++)
     {
         float t = length(d);
@@ -153,9 +173,7 @@ vec3 trace(vec3 origin, vec3 v)
 
         vec3 normal = surfaceNormal(p);
 
-        const float h = 0.01;
-        vec3 incoming = (ray(origin, v, t + h) - ray(origin, v, t - h)) / (2.0 * h);
-        v = reflect(incoming, normal);
+        v = reflect(directionAt(origin, v, t, p), normal);
         bool lifted = liftOff(p, normal);
         float light = lifted ? brightness(p, normal) : 0.0;
         color += weight * (1.0 - REFLECTIVITY) * SURFACE_COLOR * (AMBIENT + light * LIGHT_COLOR);

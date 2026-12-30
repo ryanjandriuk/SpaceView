@@ -9,10 +9,8 @@ float scene(vec3 p)
     vec3 snapped = round(inside / SPACING) * SPACING;
     float d = distanceBetween(p, fromCoords(vec3(inside.x, snapped.y, LOW.z)));
     d = min(d, distanceBetween(p, fromCoords(vec3(snapped.x, inside.y, LOW.z)))) - LINE_RADIUS;
-#ifndef METRIC_IS_NORM
-    // The nearest line found above is only a guess here, so take shorter steps.
+    // The nearest line found above is only a guess in some spaces, so take shorter steps.
     d *= 0.25;
-#endif
     d = min(d, sphere(p, vec3(4.5, 0.9, -0.5), 0.7));
     return min(d, sphere(p, vec3(3.6, -0.9, -0.8), 0.4));
 }

@@ -73,7 +73,7 @@ See `lp.glsl`.
 - **Error in the console:** the line number refers to your file. The last working version stays loaded.
 - **Holes or missing pieces:** the triangle inequality (the last rule in each list) probably fails, so
   the marcher overshoots surfaces.
-- **All dark:** anything farther than 100 from the camera, by your measure, is background.
+- **All dark:** light stops after travelling 100, by your measure.
 - **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. The
   selected files can't share names with each other either.
 
@@ -116,8 +116,8 @@ them into ordinary arithmetic:
 
 Norms, metrics, the camera and the scene all work in coordinates, so existing norms need no changes.
 
-Spaces look warped because light crosses the raw numbers and ignores the space's own adding. If it
-followed `add` and `scale` instead, every space here would look like `standard`: all
+With `straight` rays these spaces look warped, because light crosses the raw numbers and ignores the
+space's own adding. With `geodesic` rays every vector space looks like `standard`: all
 three-dimensional real vector spaces are R³ with different labels.
 
 | File | Adding | Scaling | Vectors |
@@ -125,6 +125,26 @@ three-dimensional real vector spaces are R³ with different labels.
 | `standard` | `a + b` | `k * a` | all triples |
 | `multiplicative` | `a * b` | `a` to the power `k` | triples of positive numbers; zero is (1, 1, 1) |
 | `cubic` | cube root of `a³ + b³` | cube root of `k`, times `a` | all triples |
+
+## Curved spaces
+
+Two files in `shaders/vector_spaces/` are not vector spaces, because their `add` depends on the order
+and grouping of its inputs:
+
+| File | Space | Raw numbers |
+|------|-------|-------------|
+| `hyperbolic` | constant negative curvature | the Poincaré ball |
+| `spherical` | constant positive curvature | stereographic projection of a 3-sphere |
+
+To see the real geometry, use them with `euclidean` and `geodesic`. Their `add` is Möbius addition,
+which makes `euclidean` measure the true curved distance. Both ways of flattening the space keep
+angles correct, so lighting and reflections need nothing extra.
+
+- `CURVATURE_RADIUS` sets how curved the space is. Smaller is more curved.
+- Coordinates give a point's direction and distance from the starting position.
+- Other norms still draw something, but their distances don't fit together properly in a curved
+  space, so expect ragged edges. `twist` measures coordinates directly and ignores the curvature.
+- In `spherical`, light goes all the way around, so reflections can show the far side of a shape.
 
 ## Adding a ray path
 
@@ -150,6 +170,7 @@ vec3 ray(vec3 origin, vec3 v, float t)
 | File | Path |
 |------|------|
 | `straight` | straight through the raw numbers |
+| `geodesic` | follows the space's own `add`; the shortest path when used with `euclidean` |
 | `falling` | curves downward like a thrown ball |
 
 ## Adding a scene
