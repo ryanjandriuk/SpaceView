@@ -1,7 +1,7 @@
-const int MAX_STEPS = 1000;
+const int MAX_STEPS = 250;
 const int MAX_STEP_TRIES = 32;
 const float MAX_DIST = 100.0; // spherical sets its own
-const float HIT_DIST = 0.00001;
+const float HIT_DIST = 0.0001;
 const float NEAR_HIT_DIST = 0.01;
 
 const int MAX_BOUNCES = 4;
