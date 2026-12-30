@@ -44,7 +44,7 @@ struct App
     SpaceComponent components[COMPONENT_COUNT] = {
         { "vector_spaces", "standard" },
         { "metrics", "euclidean" },
-        { "rays", "straight" },
+        { "rays", "geodesic" },
         { "scenes", "spheres" },
     };
     std::map<Space, GLuint> programs;

@@ -11,12 +11,12 @@ The `grid` scene from the same camera position. Only the space, rays or norm cha
 | Flat | Hyperbolic | Spherical |
 |:---:|:---:|:---:|
 | ![Flat grid](images/flat.png) | ![Grid in hyperbolic space](images/hyperbolic.png) | ![Grid in spherical space](images/spherical.png) |
-| `standard`, `euclidean`, `straight` | `hyperbolic`, `euclidean`, `geodesic` | `spherical`, `euclidean`, `geodesic` |
+| `standard`, `euclidean`, `geodesic` | `hyperbolic`, `euclidean`, `geodesic` | `spherical`, `euclidean`, `geodesic` |
 
 | Falling light | Chebyshev norm | Dodecahedron norm |
 |:---:|:---:|:---:|
 | ![Grid seen with falling light](images/falling.png) | ![Grid with the Chebyshev norm](images/chebyshev.png) | ![Grid with the dodecahedron norm](images/dodecahedron.png) |
-| `standard`, `euclidean`, `falling` | `standard`, `chebyshev`, `straight` | `standard`, `dodecahedron`, `straight` |
+| `standard`, `euclidean`, `falling` | `standard`, `chebyshev`, `geodesic` | `standard`, `dodecahedron`, `geodesic` |
 
 ## Build
 
@@ -55,7 +55,7 @@ If it looks wrong:
 
 Norms, metrics, the camera and the scene all work in coordinates, so existing norms need no changes.
 
-With `straight` rays these spaces look warped, because light crosses the raw numbers and ignores the
+With `geodesic` rays these spaces look warped, because light crosses the raw numbers and ignores the
 space's own adding. With `geodesic` rays every vector space looks like `standard`: all
 three-dimensional real vector spaces are R³ with different labels.
 
@@ -90,7 +90,6 @@ angles correct, so lighting and reflections need nothing extra.
 
 | File | Path |
 |------|------|
-| `straight` | straight through the raw numbers |
 | `geodesic` | follows the space's own `add`; the shortest path when used with `euclidean` |
 | `falling` | curves downward like a thrown ball |
 
