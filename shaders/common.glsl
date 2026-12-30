@@ -16,3 +16,8 @@ float distanceBetween(vec3 a, vec3 b)
 }
 
 float sphere(vec3 p, vec3 center, float radius) { return distanceBetween(p, fromCoords(center)) - radius; }
+
+float plane(vec3 p, vec3 front, vec3 back)
+{
+    return 0.5 * (distanceBetween(p, fromCoords(back)) - distanceBetween(p, fromCoords(front)));
+}
