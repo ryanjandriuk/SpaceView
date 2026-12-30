@@ -88,7 +88,7 @@ See `lp.glsl`.
 | `l_one_half` | star; breaks the triangle inequality |
 | `twist` | depends on position; a metric that is not a norm |
 
-The scene and the marching loop are in `shaders/raymarch.frag`.
+The scene, lighting and marching loop are in `shaders/raymarch.frag`.
 
 ## Controls
 
@@ -98,5 +98,7 @@ The scene and the marching loop are in `shaders/raymarch.frag`.
 | Q / E | decrease / increase p in the `lp` space |
 | R | reload shaders |
 | V | toggle vsync |
-| W/S, A/D, Space/Ctrl | move forward/back, left/right, up/down |
+| Click, then move the mouse | look around; Esc releases the mouse |
+| W/S, A/D | move forward/back, left/right, relative to the view |
+| Space / Ctrl | move up / down |
 | Up / Down | change focal length |

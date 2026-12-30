@@ -16,6 +16,8 @@ namespace fs = std::filesystem;
 const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
 const float MIN_P = 0.25f;
 const float MAX_P = 32.f;
+const float MOUSE_SENSITIVITY = 0.002f; // radians per pixel
+const float MAX_PITCH = 1.55f; // just short of straight up
 
 struct Space
 {
@@ -28,6 +30,35 @@ struct App
     std::vector<Space> spaces;
     size_t current = 0;
     bool vsync = true;
+};
+
+// +x is forward, +y is right and +z is up when yaw and pitch are 0.
+struct Camera
+{
+    float pos[3] = { 0, 0, 0 };
+    float yaw = 0;
+    float pitch = 0;
+    float focal_length = 1;
+    float axes[3][3]; // forward, right, up
+
+    Camera() { Turn(0, 0); }
+
+    void Turn(float yaw_delta, float pitch_delta)
+    {
+        yaw += yaw_delta;
+        pitch = std::clamp(pitch + pitch_delta, -MAX_PITCH, MAX_PITCH);
+
+        float cy = std::cos(yaw), sy = std::sin(yaw);
+        float cp = std::cos(pitch), sp = std::sin(pitch);
+        float turned[3][3] = { { cp * cy, cp * sy, sp }, { -sy, cy, 0 }, { -sp * cy, -sp * sy, cp } };
+        std::copy(&turned[0][0], &turned[0][0] + 9, &axes[0][0]);
+    }
+
+    void Move(float forward, float right, float up)
+    {
+        for (int i = 0; i < 3; i++) pos[i] += forward * axes[0][i] + right * axes[1][i];
+        pos[2] += up;
+    }
 };
 
 std::string ReadFile(const fs::path& path)
@@ -124,13 +155,14 @@ void LoadSpaces(App& app)
         if (loaded[i].name == selected) app.current = i;
 }
 
-void Render(GLuint program, const float cam_pos[3], float focal_length, float p, int width, int height)
+void Render(GLuint program, const Camera& camera, float p, int width, int height)
 {
     glViewport(0, 0, width, height);
     glUseProgram(program);
     glUniform2f(glGetUniformLocation(program, "u_resolution"), (float)width, (float)height);
-    glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, cam_pos);
-    glUniform1f(glGetUniformLocation(program, "u_focal_length"), focal_length);
+    glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, camera.pos);
+    glUniformMatrix3fv(glGetUniformLocation(program, "u_camera"), 1, GL_FALSE, &camera.axes[0][0]);
+    glUniform1f(glGetUniformLocation(program, "u_focal_length"), camera.focal_length);
     glUniform1f(glGetUniformLocation(program, "u_p"), p); // ignored by spaces that don't declare it
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
@@ -145,6 +177,12 @@ void OnKey(GLFWwindow* window, int key, int, int action, int)
     if (key == GLFW_KEY_LEFT) app.current = (app.current + count - 1) % count;
     if (key == GLFW_KEY_R) LoadSpaces(app);
     if (key == GLFW_KEY_V) glfwSwapInterval(app.vsync = !app.vsync);
+    if (key == GLFW_KEY_ESCAPE) glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+}
+
+void OnMouseButton(GLFWwindow* window, int, int action, int)
+{
+    if (action == GLFW_PRESS) glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 }
 
 int main()
@@ -183,6 +221,8 @@ int main()
     }
     glfwSetWindowUserPointer(window, &app);
     glfwSetKeyCallback(window, OnKey);
+    glfwSetMouseButtonCallback(window, OnMouseButton);
+    if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
     glfwSwapInterval(app.vsync);
 
     // Core profile requires a bound vertex array even though the shader reads no vertex data.
@@ -190,9 +230,11 @@ int main()
     glGenVertexArrays(1, &vertex_array);
     glBindVertexArray(vertex_array);
 
-    float cam_pos[3] = { 0, 0, 0 };
-    float focal_length = 1.f;
+    Camera camera;
     float p = 2.f;
+
+    bool was_looking = false;
+    double last_mouse_x = 0, last_mouse_y = 0;
 
     double last_frame = glfwGetTime();
     double last_title = last_frame;
@@ -206,16 +248,24 @@ int main()
         auto axis = [&](int positive, int negative) {
             return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time;
         };
-        cam_pos[0] += axis(GLFW_KEY_W, GLFW_KEY_S);
-        cam_pos[1] += axis(GLFW_KEY_D, GLFW_KEY_A);
-        cam_pos[2] += axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL);
-        focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
+        camera.Move(axis(GLFW_KEY_W, GLFW_KEY_S), axis(GLFW_KEY_D, GLFW_KEY_A), axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL));
+        camera.focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
         p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
+
+        // Skip the first frame after a click, when the cursor position jumps.
+        bool looking = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+        double mouse_x, mouse_y;
+        glfwGetCursorPos(window, &mouse_x, &mouse_y);
+        if (looking && was_looking)
+            camera.Turn((float)(mouse_x - last_mouse_x) * MOUSE_SENSITIVITY, (float)(last_mouse_y - mouse_y) * MOUSE_SENSITIVITY);
+        was_looking = looking;
+        last_mouse_x = mouse_x;
+        last_mouse_y = mouse_y;
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
         const Space& space = app.spaces[app.current];
-        Render(space.program, cam_pos, focal_length, p, width, height);
+        Render(space.program, camera, p, width, height);
 
         frames++;
         if (now - last_title >= 0.1)
