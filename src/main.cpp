@@ -20,6 +20,8 @@ namespace fs = std::filesystem;
 const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
 const float MIN_P = 0.25f;
 const float MAX_P = 32.f;
+const float MIN_RADIUS = 1.f;
+const float MAX_RADIUS = 64.f;
 const float MOUSE_SENSITIVITY = 0.002f;
 const float MAX_PITCH = 1.55f;
 const float MIN_FOCAL_LENGTH = 0.1f;
@@ -47,6 +49,12 @@ struct App
     };
     std::map<Space, GLuint> programs;
     bool vsync = true;
+};
+
+struct Parameters
+{
+    float p = 2;
+    float radius = 4;
 };
 
 struct Camera
@@ -249,7 +257,14 @@ bool LoadShaders(App& app)
     return CurrentProgram(app) != 0;
 }
 
-void Render(GLuint program, const Camera& camera, float p, int width, int height)
+void SetParameters(GLuint program, const Parameters& parameters)
+{
+    glUseProgram(program);
+    glUniform1f(glGetUniformLocation(program, "u_p"), parameters.p);
+    glUniform1f(glGetUniformLocation(program, "u_radius"), parameters.radius);
+}
+
+void Render(GLuint program, const Camera& camera, int width, int height)
 {
     glViewport(0, 0, width, height);
     glUseProgram(program);
@@ -257,7 +272,6 @@ void Render(GLuint program, const Camera& camera, float p, int width, int height
     glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, camera.pos);
     glUniformMatrix3fv(glGetUniformLocation(program, "u_camera"), 1, GL_FALSE, &camera.axes[0][0]);
     glUniform1f(glGetUniformLocation(program, "u_focal_length"), camera.focal_length);
-    glUniform1f(glGetUniformLocation(program, "u_p"), p);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
@@ -361,7 +375,7 @@ int main()
     GLuint move_framebuffer = CreateMoveFramebuffer();
 
     Camera camera;
-    float p = 2.f;
+    Parameters parameters;
 
     bool was_looking = false;
     double last_mouse_x = 0, last_mouse_y = 0;
@@ -376,7 +390,11 @@ int main()
         last_frame = now;
 
         auto axis = [&](int positive, int negative) { return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time; };
+        parameters.p = std::clamp(parameters.p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
+        parameters.radius = std::clamp(parameters.radius * std::exp(axis(GLFW_KEY_X, GLFW_KEY_Z)), MIN_RADIUS, MAX_RADIUS);
+
         GLuint program = CurrentProgram(app);
+        SetParameters(program, parameters);
         Move(
             program,
             move_framebuffer,
@@ -386,7 +404,6 @@ int main()
             axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL)
         );
         camera.focal_length = std::max(camera.focal_length + axis(GLFW_KEY_UP, GLFW_KEY_DOWN), MIN_FOCAL_LENGTH);
-        p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
 
         bool looking = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
         double mouse_x, mouse_y;
@@ -399,7 +416,7 @@ int main()
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
-        Render(program, camera, p, width, height);
+        Render(program, camera, width, height);
 
         frames++;
         if (now - last_title >= 0.1)
@@ -407,8 +424,10 @@ int main()
             int fps = (int)(frames / (now - last_title) + 0.5);
             Space space = SelectedSpace(app);
             std::string label = space[SCENE] + ", " + space[METRIC];
-            if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", p);
-            label += std::format(" in {}, {} rays", space[VECTOR_SPACE], space[RAYS]);
+            if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", parameters.p);
+            label += " in " + space[VECTOR_SPACE];
+            if (glGetUniformLocation(program, "u_radius") != -1) label += std::format(" (radius = {:.2f})", parameters.radius);
+            label += ", " + space[RAYS] + " rays";
             glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());
             last_title = now;
             frames = 0;

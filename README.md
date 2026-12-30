@@ -79,7 +79,8 @@ To see the real geometry, use them with `euclidean` and `geodesic`. Their `add` 
 which makes `euclidean` measure the true curved distance. Both ways of flattening the space keep
 angles correct, so lighting and reflections need nothing extra.
 
-- `CURVATURE_RADIUS` sets how curved the space is. Smaller is more curved.
+- Z and X change the radius of curvature between 1 and 64 while the app runs. Smaller is more curved.
+  Your own space can use the same value by declaring `uniform float u_radius;`.
 - Coordinates give a point's direction and distance from the starting position.
 - Other norms still draw something, but their distances don't fit together properly in a curved
   space, so expect ragged edges. `twist` measures coordinates directly and ignores the curvature.
@@ -139,6 +140,7 @@ own shadow check, so each one slows rendering down. `AMBIENT` (the light in shad
 | F | next ray path |
 | C | next scene |
 | Q / E | decrease / increase p in the `lp` norm |
+| Z / X | decrease / increase the radius of `spherical` and `hyperbolic` |
 | R | reload shaders |
 | V | toggle vsync |
 | Click, then move the mouse | look around; Esc releases the mouse |
