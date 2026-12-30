@@ -66,6 +66,7 @@ If it looks wrong:
 | `h2xr` | hyperbolic horizontally, flat vertically (H²×R) |
 | `s2xr` | spherical horizontally, flat vertically (S²×R) |
 | `nil` | going around a loop changes your height (Nil geometry) |
+| `sl2r` | like `nil`, but hyperbolic horizontally (SL₂R geometry) |
 
 | Rays | Path |
 |------|------|
