@@ -31,12 +31,12 @@ struct SpaceComponent
 };
 
 // Order matters: later files can use functions from earlier ones.
-enum { VECTOR_SPACE, METRIC, RAYS, COMPONENT_COUNT };
+enum { VECTOR_SPACE, METRIC, RAYS, SCENE, COMPONENT_COUNT };
 using Space = std::array<std::string, COMPONENT_COUNT>;
 
 struct App
 {
-    SpaceComponent components[COMPONENT_COUNT] = { { "vector_spaces", "standard" }, { "metrics", "euclidean" }, { "rays", "straight" } };
+    SpaceComponent components[COMPONENT_COUNT] = { { "vector_spaces", "standard" }, { "metrics", "euclidean" }, { "rays", "straight" }, { "scenes", "spheres" } };
     std::map<Space, GLuint> programs;
     bool vsync = true;
 };
@@ -90,7 +90,7 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     {
         char log[4096];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << name << " failed to compile (source 0 is raymarch.frag, then 1, 2 and 3 are the files named above):\n" << log << '\n';
+        std::cerr << name << " failed to compile (source 0 is raymarch.frag, then 1 to 4 are the files named above):\n" << log << '\n';
         glDeleteShader(shader);
         return 0;
     }
@@ -104,12 +104,13 @@ GLuint BuildProgram(const App& app, const Space& space)
     {
         std::string file = app.components[i].folder + "/" + space[i] + ".glsl";
         name += (i ? " + " : "") + file;
+        if (i == SCENE) files += "#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag") + "\n";
         files += std::format("#line 1 {}\n{}\n", i + 1, ReadFile(SHADER_DIR / file));
     }
 
     std::string fragment = "#version 330 core\n";
     if (!std::regex_search(files, std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
-    fragment += files + "#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag");
+    fragment += files;
 
     GLuint vertex = CompileShader(GL_VERTEX_SHADER, ReadFile(SHADER_DIR / "raymarch.vert"), "raymarch.vert");
     GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
@@ -225,6 +226,7 @@ void OnKey(GLFWwindow* window, int key, int, int action, int)
     if (key == GLFW_KEY_LEFT) Select(app, app.components[METRIC], -1);
     if (key == GLFW_KEY_TAB) Select(app, app.components[VECTOR_SPACE], 1);
     if (key == GLFW_KEY_F) Select(app, app.components[RAYS], 1);
+    if (key == GLFW_KEY_C) Select(app, app.components[SCENE], 1);
     if (key == GLFW_KEY_R) LoadShaders(app);
     if (key == GLFW_KEY_V) glfwSwapInterval(app.vsync = !app.vsync);
     if (key == GLFW_KEY_ESCAPE) glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
@@ -320,7 +322,7 @@ int main()
         {
             int fps = (int)(frames / (now - last_title) + 0.5);
             Space space = SelectedSpace(app);
-            std::string label = space[METRIC];
+            std::string label = space[SCENE] + ", " + space[METRIC];
             if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", p);
             label += std::format(" in {}, {} rays", space[VECTOR_SPACE], space[RAYS]);
             glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());

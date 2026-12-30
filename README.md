@@ -1,8 +1,8 @@
 # SpaceView
 
-A GPU raymarcher that renders spheres in different three-dimensional spaces. You can change how
-distance is measured (the norm or metric), what adding and scaling mean (the vector space), and the
-path light takes (the rays).
+A GPU raymarcher that renders shapes in different three-dimensional spaces. You can change how
+distance is measured (the norm or metric), what adding and scaling mean (the vector space), the path
+light takes (the rays), and the shapes (the scene).
 
 ## Build
 
@@ -73,9 +73,9 @@ See `lp.glsl`.
 - **Error in the console:** the line number refers to your file. The last working version stays loaded.
 - **Holes or missing pieces:** the triangle inequality (the last rule in each list) probably fails, so
   the marcher overshoots surfaces.
-- **All white:** anything farther than 100 from the camera, by your measure, is background.
-- **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. A norm
-  and vector space file can't share names either.
+- **All dark:** anything farther than 100 from the camera, by your measure, is background.
+- **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag`. The
+  selected files can't share names with each other either.
 
 ### Included norms and metrics
 
@@ -142,6 +142,7 @@ vec3 ray(vec3 origin, vec3 v, float t)
 ```
 
 - `ray(origin, v, 0.0)` must be `origin`, and light must start out in the direction `v`.
+- `v` is a velocity. Its length is 1 at the camera, but can change after a reflection.
 - `t` doesn't have to measure distance. The marcher works out how far each step goes.
 - Rays shouldn't double back sharply, or a step can jump over something.
 - The vector space's functions (`add`, `scale`, `fromCoords`, `toCoords`) are available.
@@ -151,7 +152,45 @@ vec3 ray(vec3 origin, vec3 v, float t)
 | `straight` | straight through the raw numbers |
 | `falling` | curves downward like a thrown ball |
 
-The scene, lighting and marching loop are in `shaders/raymarch.frag`.
+## Adding a scene
+
+Create a file in `shaders/scenes/`, press R, then C to select it. It says how far a point is from the
+nearest surface, or less than that if the exact distance is hard to find:
+
+```glsl
+// two.glsl: two overlapping spheres
+float scene(vec3 p)
+{
+    return min(sphere(p, vec3(4.0, 0.0, 0.0), 1.0), sphere(p, vec3(4.0, 1.2, 0.5), 0.7));
+}
+```
+
+- `sphere(p, center, radius)` takes the center in coordinates.
+- `distanceBetween(a, b)` uses the selected norm or metric. Its points are vectors, so convert
+  coordinates with `fromCoords` first.
+
+| File | Shapes |
+|------|--------|
+| `spheres` | five spheres |
+| `between` | every point between two points `a` and `b` |
+
+A point `x` is between `a` and `b` when stopping there adds nothing to the trip:
+`metric(a, x) + metric(x, b) == metric(a, b)`. In Euclidean space that's a line segment. In taxicab
+it's a solid box, because many different routes are equally short. The scene adds a little thickness,
+since a line would be invisible. In `l_one_half`, and `lp` below p = 1, a detour can be shorter than
+going direct, so the shape isn't meaningful.
+
+## Reflections
+
+Light bounces off surfaces and carries on along the selected ray path, in the same space. The bounce
+is the usual mirror rule, applied to the raw numbers. `REFLECTIVITY` (0 is matte, close to 1 is a
+mirror) and `MAX_BOUNCES` are at the top of `shaders/raymarch.frag`.
+
+## Light
+
+One glowing sphere, `LIGHT`, lights every scene. Its light follows the selected ray path, so shadows
+bend with it. It fades with the square of the distance, measured by the selected norm or metric.
+`LIGHT_POWER`, `LIGHT_COLOR` and `AMBIENT` (the light in shadows) are next to `REFLECTIVITY`.
 
 ## Controls
 
@@ -160,6 +199,7 @@ The scene, lighting and marching loop are in `shaders/raymarch.frag`.
 | Left / Right | previous / next norm or metric |
 | Tab | next vector space |
 | F | next ray path |
+| C | next scene |
 | Q / E | decrease / increase p in the `lp` norm |
 | R | reload shaders |
 | V | toggle vsync |
