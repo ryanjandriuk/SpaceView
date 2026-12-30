@@ -21,6 +21,7 @@ const float MIN_P = 0.25f;
 const float MAX_P = 32.f;
 const float MOUSE_SENSITIVITY = 0.002f;
 const float MAX_PITCH = 1.55f;
+const float MIN_FOCAL_LENGTH = 0.1f;
 
 struct SpaceComponent
 {
@@ -337,7 +338,7 @@ int main()
             axis(GLFW_KEY_D, GLFW_KEY_A),
             axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL)
         );
-        camera.focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
+        camera.focal_length = std::max(camera.focal_length + axis(GLFW_KEY_UP, GLFW_KEY_DOWN), MIN_FOCAL_LENGTH);
         p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
 
         bool looking = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
