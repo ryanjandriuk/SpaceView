@@ -122,14 +122,20 @@ int lightAt(vec3 p)
 vec3 aimAt(vec3 p, vec3 target)
 {
     vec3 d = toCoords(add(scale(-1.0, p), target));
+    vec3 best = d;
+    float least = 1e30;
     for (int i = 0; i < MAX_AIM_TRIES; i++)
     {
         float t = length(d);
         vec3 miss = target - ray(p, d / t, t);
+        float size = length(miss);
+        if (!(size < least)) break; // also stops on NaN
+        best = d;
+        least = size;
         d += miss;
-        if (length(miss) < AIM_TOLERANCE) break;
+        if (size < AIM_TOLERANCE) return normalize(d);
     }
-    return normalize(d);
+    return normalize(best);
 }
 
 vec3 lightReaching(vec3 p, vec3 normal)
