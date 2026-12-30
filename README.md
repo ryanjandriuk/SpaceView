@@ -173,6 +173,7 @@ float scene(vec3 p)
 |------|--------|
 | `spheres` | five spheres |
 | `between` | every point between two points `a` and `b` |
+| `grid` | two spheres on a floor of grid lines |
 
 A point `x` is between `a` and `b` when stopping there adds nothing to the trip:
 `metric(a, x) + metric(x, b) == metric(a, b)`. In Euclidean space that's a line segment. In taxicab
