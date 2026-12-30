@@ -1,0 +1,15 @@
+#pragma once
+
+#include "config.h"
+
+struct Camera
+{
+    float pos[3] = { 0, 0, 0 };
+    float yaw = 0;
+    float pitch = 0;
+    float focal_length = START_FOCAL_LENGTH;
+    float axes[3][3];
+
+    Camera();
+    void Turn(float yaw_delta, float pitch_delta);
+};

@@ -16,7 +16,11 @@ FetchContent_MakeAvailable(glfw)
 find_package(OpenGL REQUIRED)
 
 add_executable(SpaceView
+    src/app.cpp
+    src/camera.cpp
     src/main.cpp
+    src/renderer.cpp
+    src/shader_library.cpp
     third_party/glad/src/glad.c
 )
 

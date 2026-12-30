@@ -1,0 +1,196 @@
+#include "shader_library.h"
+#include <algorithm>
+#include <format>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <regex>
+#include <sstream>
+#include <utility>
+
+namespace fs = std::filesystem;
+
+namespace
+{
+
+std::optional<std::string> ReadFile(const fs::path& path)
+{
+    std::ifstream file(path);
+    if (!file)
+    {
+        std::cerr << "Could not open " << path << '\n';
+        return std::nullopt;
+    }
+    std::stringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+GLuint CompileShader(GLenum type, const std::string& source, const std::string& name)
+{
+    GLuint shader = glCreateShader(type);
+    const char* text = source.c_str();
+    glShaderSource(shader, 1, &text, nullptr);
+    glCompileShader(shader);
+
+    GLint ok;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok)
+    {
+        char log[4096];
+        glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+        std::cerr << name << " failed to compile (0 is raymarch.frag, 1 to 4 are the files above, 5 is common.glsl, 6 is config.glsl):\n"
+                  << log << '\n';
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+std::string StripComments(const std::string& source)
+{
+    std::string code;
+    size_t i = 0;
+    while (i < source.size())
+    {
+        bool line = source.compare(i, 2, "//") == 0;
+        bool block = source.compare(i, 2, "/*") == 0;
+        if (!line && !block)
+        {
+            code += source[i++];
+            continue;
+        }
+        size_t end = source.find(line ? "\n" : "*/", i + 2);
+        if (end == std::string::npos) break;
+        i = line ? end : end + 2;
+        code += ' ';
+    }
+    return code;
+}
+
+std::vector<std::string> ListShaders(const fs::path& folder)
+{
+    std::vector<std::string> names;
+    std::error_code error;
+    for (const auto& entry : fs::directory_iterator(folder, error))
+        if (entry.path().extension() == ".glsl") names.push_back(entry.path().stem().string());
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+} // namespace
+
+bool ShaderLibrary::Load()
+{
+    std::vector<std::string> found[COMPONENT_COUNT];
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        found[i] = ListShaders(SHADER_DIR / components[i].folder);
+        if (found[i].empty()) return false;
+    }
+
+    auto old_programs = std::exchange(programs, {});
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        Component& component = components[i];
+        component.names = found[i];
+        auto it = std::find(component.names.begin(), component.names.end(), component.selected);
+        component.index = it == component.names.end() ? 0 : it - component.names.begin();
+        component.selected = component.names[component.index];
+    }
+
+    if (!CurrentProgram())
+    {
+        Space space = SelectedSpace();
+        if (old_programs.contains(space))
+        {
+            std::swap(programs[space], old_programs[space]);
+        }
+        else
+        {
+            for (int i = 0; i < COMPONENT_COUNT; i++)
+                if (!CurrentProgram()) Select(i, 1);
+        }
+    }
+    for (const auto& [space, program] : old_programs) glDeleteProgram(program);
+    return CurrentProgram() != 0;
+}
+
+void ShaderLibrary::Select(int selected_component, int step)
+{
+    Component& component = components[selected_component];
+    size_t count = component.names.size();
+    for (size_t i = 0; i < count; i++)
+    {
+        component.index = (component.index + count + step) % count;
+        if (CurrentProgram()) break;
+    }
+    component.selected = component.names[component.index];
+}
+
+Space ShaderLibrary::SelectedSpace() const
+{
+    Space space;
+    for (int i = 0; i < COMPONENT_COUNT; i++) space[i] = components[i].names[components[i].index];
+    return space;
+}
+
+GLuint ShaderLibrary::CurrentProgram()
+{
+    Space space = SelectedSpace();
+    auto it = programs.find(space);
+    if (it == programs.end()) it = programs.emplace(space, BuildProgram(space)).first;
+    return it->second;
+}
+
+GLuint ShaderLibrary::BuildProgram(const Space& space) const
+{
+    auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
+    auto config = ReadFile(SHADER_DIR / "config.glsl");
+    auto common = ReadFile(SHADER_DIR / "common.glsl");
+    auto raymarcher = ReadFile(SHADER_DIR / "raymarch.frag");
+    if (!vertex_source || !config || !common || !raymarcher) return 0;
+
+    std::string name, files;
+    for (int i = 0; i < COMPONENT_COUNT; i++)
+    {
+        std::string file = components[i].folder + "/" + space[i] + ".glsl";
+        auto source = ReadFile(SHADER_DIR / file);
+        if (!source) return 0;
+
+        name += (i ? " + " : "") + file;
+        if (i == SCENE) files += std::format("#line 1 {}\n{}\n", COMPONENT_COUNT + 1, *common);
+        files += std::format("#line 1 {}\n{}\n", i + 1, *source);
+    }
+    files += "#line 1 0\n" + *raymarcher;
+
+    std::string fragment = "#version 330 core\n";
+    if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
+    fragment += std::format("#line 1 {}\n{}\n", COMPONENT_COUNT + 2, *config) + files;
+
+    GLuint vertex = CompileShader(GL_VERTEX_SHADER, *vertex_source, "raymarch.vert");
+    GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
+
+    GLuint program = 0;
+    if (vertex && fragment_shader)
+    {
+        program = glCreateProgram();
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment_shader);
+        glLinkProgram(program);
+
+        GLint ok;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok)
+        {
+            char log[4096];
+            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+            std::cerr << name << " failed to link:\n" << log << '\n';
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    glDeleteShader(vertex);
+    glDeleteShader(fragment_shader);
+    return program;
+}
