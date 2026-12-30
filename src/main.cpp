@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -65,9 +66,14 @@ struct Camera
     }
 };
 
-std::string ReadFile(const fs::path& path)
+std::optional<std::string> ReadFile(const fs::path& path)
 {
     std::ifstream file(path);
+    if (!file)
+    {
+        std::cerr << "Could not open " << path << '\n';
+        return std::nullopt;
+    }
     std::stringstream text;
     text << file.rdbuf();
     return text.str();
@@ -116,20 +122,27 @@ std::string StripComments(const std::string& source)
 
 GLuint BuildProgram(const App& app, const Space& space)
 {
+    auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
+    auto raymarcher = ReadFile(SHADER_DIR / "raymarch.frag");
+    if (!vertex_source || !raymarcher) return 0;
+
     std::string name, files;
     for (int i = 0; i < COMPONENT_COUNT; i++)
     {
         std::string file = app.components[i].folder + "/" + space[i] + ".glsl";
+        auto source = ReadFile(SHADER_DIR / file);
+        if (!source) return 0;
+
         name += (i ? " + " : "") + file;
-        if (i == SCENE) files += "#line 1 0\n" + ReadFile(SHADER_DIR / "raymarch.frag") + "\n";
-        files += std::format("#line 1 {}\n{}\n", i + 1, ReadFile(SHADER_DIR / file));
+        if (i == SCENE) files += "#line 1 0\n" + *raymarcher + "\n";
+        files += std::format("#line 1 {}\n{}\n", i + 1, *source);
     }
 
     std::string fragment = "#version 330 core\n";
     if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
     fragment += files;
 
-    GLuint vertex = CompileShader(GL_VERTEX_SHADER, ReadFile(SHADER_DIR / "raymarch.vert"), "raymarch.vert");
+    GLuint vertex = CompileShader(GL_VERTEX_SHADER, *vertex_source, "raymarch.vert");
     GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
 
     GLuint program = 0;
