@@ -9,7 +9,7 @@ struct Light
 float distanceBetween(vec3 a, vec3 b)
 {
 #ifdef METRIC_IS_NORM
-    return norm(toCoords(add(b, scale(-1.0, a))));
+    return norm(toCoords(add(scale(-1.0, a), b)));
 #else
     return metric(toCoords(a), toCoords(b));
 #endif
