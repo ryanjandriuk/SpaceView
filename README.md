@@ -65,6 +65,7 @@ If it looks wrong:
 | `spherical` | curved so light eventually comes back around |
 | `h2xr` | hyperbolic horizontally, flat vertically (H²×R) |
 | `s2xr` | spherical horizontally, flat vertically (S²×R) |
+| `nil` | going around a loop changes your height (Nil geometry) |
 
 | Rays | Path |
 |------|------|
