@@ -62,6 +62,11 @@ It must satisfy:
 - `metric(a, b) == metric(b, a)`
 - `metric(a, c) <= metric(a, b) + metric(b, c)`
 
+### Adjustable parameter
+
+Declare `uniform float u_p;` in your file to use the value that Q and E slide between 0.25 and 32.
+See `lp.glsl`.
+
 ### If it looks wrong
 
 - **Error in the console:** the line number refers to your file. The last working version stays loaded.
@@ -78,6 +83,8 @@ It must satisfy:
 | `euclidean` | sphere |
 | `chebyshev` | cube |
 | `taxicab` | octahedron |
+| `dodecahedron` | dodecahedron |
+| `lp` | slides from star to octahedron to sphere to cube as p grows; not a norm below p = 1 |
 | `l_one_half` | star; breaks the triangle inequality |
 | `twist` | depends on position; a metric that is not a norm |
 
@@ -88,6 +95,7 @@ The scene and the marching loop are in `shaders/raymarch.frag`.
 | Key | Action |
 |-----|--------|
 | Left / Right | previous / next space |
+| Q / E | decrease / increase p in the `lp` space |
 | R | reload shaders |
 | V | toggle vsync |
 | W/S, A/D, Space/Ctrl | move forward/back, left/right, up/down |

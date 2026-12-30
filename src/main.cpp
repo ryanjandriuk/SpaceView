@@ -1,7 +1,9 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <regex>
@@ -12,6 +14,8 @@
 namespace fs = std::filesystem;
 
 const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
+const float MIN_P = 0.25f;
+const float MAX_P = 32.f;
 
 struct Space
 {
@@ -120,13 +124,14 @@ void LoadSpaces(App& app)
         if (loaded[i].name == selected) app.current = i;
 }
 
-void Render(GLuint program, const float cam_pos[3], float focal_length, int width, int height)
+void Render(GLuint program, const float cam_pos[3], float focal_length, float p, int width, int height)
 {
     glViewport(0, 0, width, height);
     glUseProgram(program);
     glUniform2f(glGetUniformLocation(program, "u_resolution"), (float)width, (float)height);
     glUniform3fv(glGetUniformLocation(program, "u_cam_pos"), 1, cam_pos);
     glUniform1f(glGetUniformLocation(program, "u_focal_length"), focal_length);
+    glUniform1f(glGetUniformLocation(program, "u_p"), p); // ignored by spaces that don't declare it
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
@@ -187,6 +192,7 @@ int main()
 
     float cam_pos[3] = { 0, 0, 0 };
     float focal_length = 1.f;
+    float p = 2.f;
 
     double last_frame = glfwGetTime();
     double last_title = last_frame;
@@ -204,16 +210,20 @@ int main()
         cam_pos[1] += axis(GLFW_KEY_D, GLFW_KEY_A);
         cam_pos[2] += axis(GLFW_KEY_SPACE, GLFW_KEY_LEFT_CONTROL);
         focal_length += axis(GLFW_KEY_UP, GLFW_KEY_DOWN);
+        p = std::clamp(p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
 
         int width, height;
         glfwGetFramebufferSize(window, &width, &height);
-        Render(app.spaces[app.current].program, cam_pos, focal_length, width, height);
+        const Space& space = app.spaces[app.current];
+        Render(space.program, cam_pos, focal_length, p, width, height);
 
         frames++;
-        if (now - last_title >= 0.5)
+        if (now - last_title >= 0.1)
         {
             int fps = (int)(frames / (now - last_title) + 0.5);
-            glfwSetWindowTitle(window, ("SpaceView - " + app.spaces[app.current].name + " - " + std::to_string(fps) + " FPS").c_str());
+            bool uses_p = glGetUniformLocation(space.program, "u_p") != -1;
+            std::string label = uses_p ? std::format("{} (p = {:.2f})", space.name, p) : space.name;
+            glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());
             last_title = now;
             frames = 0;
         }
