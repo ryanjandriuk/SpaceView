@@ -22,6 +22,7 @@ const float MAX_P = 32.f;
 const float MOUSE_SENSITIVITY = 0.002f;
 const float MAX_PITCH = 1.55f;
 const float MIN_FOCAL_LENGTH = 0.1f;
+const float MAX_DELTA_TIME = 0.1f;
 
 struct SpaceComponent
 {
@@ -344,7 +345,7 @@ int main()
     while (!glfwWindowShouldClose(window))
     {
         double now = glfwGetTime();
-        float delta_time = (float)(now - last_frame);
+        float delta_time = std::min((float)(now - last_frame), MAX_DELTA_TIME);
         last_frame = now;
 
         auto axis = [&](int positive, int negative) {
