@@ -1,3 +1,4 @@
+#include "config.h"
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <algorithm>
@@ -18,14 +19,6 @@
 namespace fs = std::filesystem;
 
 const fs::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
-const float MIN_P = 0.25f;
-const float MAX_P = 32.f;
-const float MIN_RADIUS = 1.f;
-const float MAX_RADIUS = 64.f;
-const float MOUSE_SENSITIVITY = 0.002f;
-const float MAX_PITCH = 1.55f;
-const float MIN_FOCAL_LENGTH = 0.1f;
-const float MAX_DELTA_TIME = 0.1f;
 
 struct SpaceComponent
 {
@@ -48,13 +41,13 @@ struct App
         { "scenes", "spheres" },
     };
     std::map<Space, GLuint> programs;
-    bool vsync = true;
+    bool vsync = START_VSYNC;
 };
 
 struct Parameters
 {
-    float p = 2;
-    float radius = 4;
+    float p = START_P;
+    float radius = START_RADIUS;
 };
 
 struct Camera
@@ -62,7 +55,7 @@ struct Camera
     float pos[3] = { 0, 0, 0 };
     float yaw = 0;
     float pitch = 0;
-    float focal_length = 1;
+    float focal_length = START_FOCAL_LENGTH;
     float axes[3][3];
 
     Camera() { Turn(0, 0); }
@@ -105,7 +98,7 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     {
         char log[4096];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << name << " failed to compile (source 0 is raymarch.frag, 1 to 4 are the files named above, 5 is common.glsl):\n"
+        std::cerr << name << " failed to compile (0 is raymarch.frag, 1 to 4 are the files above, 5 is common.glsl, 6 is config.glsl):\n"
                   << log << '\n';
         glDeleteShader(shader);
         return 0;
@@ -137,9 +130,10 @@ std::string StripComments(const std::string& source)
 GLuint BuildProgram(const App& app, const Space& space)
 {
     auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
+    auto config = ReadFile(SHADER_DIR / "config.glsl");
     auto common = ReadFile(SHADER_DIR / "common.glsl");
     auto raymarcher = ReadFile(SHADER_DIR / "raymarch.frag");
-    if (!vertex_source || !common || !raymarcher) return 0;
+    if (!vertex_source || !config || !common || !raymarcher) return 0;
 
     std::string name, files;
     for (int i = 0; i < COMPONENT_COUNT; i++)
@@ -156,7 +150,7 @@ GLuint BuildProgram(const App& app, const Space& space)
 
     std::string fragment = "#version 330 core\n";
     if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
-    fragment += files;
+    fragment += std::format("#line 1 {}\n{}\n", COMPONENT_COUNT + 2, *config) + files;
 
     GLuint vertex = CompileShader(GL_VERTEX_SHADER, *vertex_source, "raymarch.vert");
     GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
@@ -339,7 +333,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    GLFWwindow* window = glfwCreateWindow(640, 480, "SpaceView", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "SpaceView", nullptr, nullptr);
     if (!window)
     {
         std::cerr << "Could not create window\n";

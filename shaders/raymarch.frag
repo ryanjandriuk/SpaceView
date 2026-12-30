@@ -7,29 +7,13 @@ uniform vec3 u_step;
 
 out vec4 frag_color;
 
-#ifndef MAX_DIST
-#define MAX_DIST 100.0
-#endif
-
-const int MAX_STEPS = 1000;
-const float HIT_DIST = 0.00001;
-const float NEAR_HIT_DIST = 0.01;
-const float LIFT_DIST = 0.001;
-const int MAX_BOUNCES = 4;
-const float REFLECTIVITY = 0.4;
-
-const vec3 BACKGROUND = vec3(0.004, 0.004, 0.007);
-const vec3 SURFACE_COLOR = vec3(0.15, 0.32, 0.7);
-const float LIGHT_GLOW = 4.0;
-const float AMBIENT = 0.08;
-
 vec3 g_lights[LIGHTS.length()];
 
 float safeStep(vec3 origin, vec3 v, float t, vec3 p, float dist, inout float rate, out float len)
 {
     float dt = dist * rate;
     len = 0.0;
-    for (int i = 0; i < 32; i++)
+    for (int i = 0; i < MAX_STEP_TRIES; i++)
     {
         vec3 q = ray(origin, v, t + dt);
         if (contains(q))
@@ -105,7 +89,7 @@ bool march(vec3 origin, vec3 v, out vec3 p, out float t)
 bool liftOff(inout vec3 p, vec3 normal)
 {
     float height = LIFT_DIST;
-    for (int i = 0; i < 10; i++)
+    for (int i = 0; i < MAX_LIFT_TRIES; i++)
     {
         vec3 q = ray(p, normal, height);
         if (!contains(q)) return false;
@@ -138,12 +122,12 @@ int lightAt(vec3 p)
 vec3 aimAt(vec3 p, vec3 target)
 {
     vec3 d = toCoords(add(scale(-1.0, p), target));
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < MAX_AIM_TRIES; i++)
     {
         float t = length(d);
         vec3 miss = target - ray(p, d / t, t);
         d += miss;
-        if (length(miss) < 0.001) break;
+        if (length(miss) < AIM_TOLERANCE) break;
     }
     return normalize(d);
 }

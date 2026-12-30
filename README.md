@@ -47,8 +47,14 @@ If it looks wrong:
 - **Error in the console:** the line number refers to your file. The last working version stays loaded.
 - **Holes or missing pieces:** the norm or metric probably breaks one of the rules in its example.
 - **All dark:** light stops after travelling 100, by your measure.
-- **Redefinition error:** a helper has the same name as something in `shaders/raymarch.frag` or
-  `shaders/common.glsl`. The selected files can't share names with each other either.
+- **Redefinition error:** a helper has the same name as something in `raymarch.frag`, `common.glsl` or
+  `config.glsl`. The selected files can't share names with each other either.
+
+## Settings
+
+- `shaders/config.glsl` has the rendering settings, such as `MAX_STEPS` and `MAX_BOUNCES`. Press R to
+  apply changes.
+- `src/config.h` has the app settings, such as the window size. Rebuild to apply changes.
 
 ## Spaces and rays
 
