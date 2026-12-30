@@ -4,6 +4,20 @@ A GPU raymarcher that renders shapes in different three-dimensional spaces. You 
 distance is measured (the norm or metric), what adding and scaling mean (the vector space), the path
 light takes (the rays), and the shapes (the scene).
 
+![A grid floor and two mirrored spheres in spherical space](images/hero.png)
+
+The `grid` scene from the same camera position. Only the space, rays or norm changes:
+
+| Flat | Hyperbolic | Spherical |
+|:---:|:---:|:---:|
+| ![Flat grid](images/flat.png) | ![Grid in hyperbolic space](images/hyperbolic.png) | ![Grid in spherical space](images/spherical.png) |
+| `standard`, `euclidean`, `straight` | `hyperbolic`, `euclidean`, `geodesic` | `spherical`, `euclidean`, `geodesic` |
+
+| Falling light | Chebyshev norm | Dodecahedron norm |
+|:---:|:---:|:---:|
+| ![Grid seen with falling light](images/falling.png) | ![Grid with the Chebyshev norm](images/chebyshev.png) | ![Grid with the dodecahedron norm](images/dodecahedron.png) |
+| `standard`, `euclidean`, `falling` | `standard`, `chebyshev`, `straight` | `standard`, `dodecahedron`, `straight` |
+
 ## Build
 
 Requires Windows x64, CMake 3.20+, Visual Studio 2022 and OpenGL 3.3. GLFW and glad are in
