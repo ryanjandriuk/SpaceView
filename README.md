@@ -4,7 +4,10 @@ A GPU raymarcher that renders shapes in different three-dimensional spaces. You 
 distance is measured (the norm or metric), what adding and scaling mean (the space), the path
 light takes (the rays), and the shapes (the scene).
 
-![A grid floor and two mirrored spheres in spherical space](images/hero.png)
+It includes all eight [Thurston geometries](https://en.wikipedia.org/wiki/Geometrization_conjecture#The_eight_Thurston_geometries),
+the building blocks of three-dimensional spaces.
+
+![A grid floor and two mirrored spheres in spherical space](images/hero.gif)
 
 The `grid` scene from the same camera position. Only the space, rays or norm changes:
 
