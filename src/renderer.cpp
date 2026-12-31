@@ -6,6 +6,7 @@ void SetParameters(GLuint program, const Parameters& parameters)
     glUseProgram(program);
     glUniform1f(glGetUniformLocation(program, "u_p"), parameters.p);
     glUniform1f(glGetUniformLocation(program, "u_radius"), parameters.radius);
+    glUniform1f(glGetUniformLocation(program, "u_fiber"), parameters.fiber);
 }
 
 void Render(GLuint program, const Camera& camera, int width, int height)

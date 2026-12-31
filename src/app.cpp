@@ -116,6 +116,7 @@ void App::HandleKeys(GLuint program, float delta_time)
     auto axis = [&](int positive, int negative) { return (glfwGetKey(window, positive) - glfwGetKey(window, negative)) * delta_time; };
     parameters.p = std::clamp(parameters.p * std::exp(axis(GLFW_KEY_E, GLFW_KEY_Q)), MIN_P, MAX_P);
     parameters.radius = std::clamp(parameters.radius * std::exp(axis(GLFW_KEY_X, GLFW_KEY_Z)), MIN_RADIUS, MAX_RADIUS);
+    parameters.fiber = std::clamp(parameters.fiber * std::exp(axis(GLFW_KEY_M, GLFW_KEY_N)), MIN_FIBER, MAX_FIBER);
     SetParameters(program, parameters);
 
     Move(
@@ -148,6 +149,7 @@ void App::UpdateTitle(GLuint program, int fps)
     if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", parameters.p);
     label += " in " + selection[SPACE];
     if (glGetUniformLocation(program, "u_radius") != -1) label += std::format(" (radius = {:.2f})", parameters.radius);
+    if (glGetUniformLocation(program, "u_fiber") != -1) label += std::format(" (fiber = {:.2f})", parameters.fiber);
     label += ", " + selection[RAYS] + " rays";
     glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());
 }

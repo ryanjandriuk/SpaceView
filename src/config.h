@@ -12,6 +12,10 @@ inline constexpr float START_RADIUS = 4.0f;
 inline constexpr float MIN_RADIUS = 1.0f;
 inline constexpr float MAX_RADIUS = 64.0f;
 
+inline constexpr float START_FIBER = 0.7f;
+inline constexpr float MIN_FIBER = 0.25f;
+inline constexpr float MAX_FIBER = 4.0f;
+
 inline constexpr float START_FOCAL_LENGTH = 1.0f;
 inline constexpr float MIN_FOCAL_LENGTH = 0.1f;
 

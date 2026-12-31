@@ -8,6 +8,7 @@ struct Parameters
 {
     float p = START_P;
     float radius = START_RADIUS;
+    float fiber = START_FIBER;
 };
 
 void SetParameters(GLuint program, const Parameters& parameters);

@@ -7,7 +7,9 @@ distance is measured (the norm or metric), what adding and scaling mean (the spa
 light takes (the rays), and the shapes (the scene).
 
 It includes all eight [Thurston geometries](https://en.wikipedia.org/wiki/Geometrization_conjecture#The_eight_Thurston_geometries),
-the building blocks of three-dimensional spaces.
+the building blocks of three-dimensional spaces, and the
+[Berger spheres](https://en.wikipedia.org/wiki/Berger%27s_sphere), which are 3-spheres squashed or
+stretched in one direction.
 
 ![A grid floor and two mirrored spheres in spherical space](images/hero.gif)
 
@@ -115,6 +117,7 @@ If it looks wrong:
 | `nil` | going around a loop changes your height (Nil geometry) |
 | `sl2r` | like `nil`, but hyperbolic horizontally (SL₂R geometry) |
 | `sol` | going up stretches one direction and shrinks the other (Sol geometry) |
+| `berger` | like `nil`, but spherical horizontally, with vertical loops that can be shortened or lengthened (Berger sphere) |
 
 | Rays | Path |
 |------|------|
@@ -133,6 +136,7 @@ The curved spaces look best with `euclidean` and `geodesic`. Other norms can lea
 | C | next scene |
 | Q / E | decrease / increase p in the `lp` norm |
 | Z / X | decrease / increase the radius of the curved spaces |
+| N / M | shorten / lengthen the vertical loops in `berger` (1 is a round sphere) |
 | R | reload shaders |
 | V | toggle vsync |
 | Click, then move the mouse | look around; Esc releases the mouse |
