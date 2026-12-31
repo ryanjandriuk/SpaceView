@@ -1,4 +1,3 @@
-// x and y are a hyperbolic plane, z is an ordinary line.
 uniform float u_radius;
 
 bool contains(vec3 a) { return length(a.xy) < 1.9999 * u_radius; }

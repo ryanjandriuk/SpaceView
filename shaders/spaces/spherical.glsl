@@ -1,6 +1,5 @@
 uniform float u_radius;
 
-// Light is back where it started after one lap.
 #define MAX_DIST (6.2832 * u_radius)
 
 bool contains(vec3 a) { return length(a) < 1e6; }

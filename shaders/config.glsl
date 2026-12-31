@@ -1,6 +1,6 @@
 const int MAX_STEPS = 250;
 const int MAX_STEP_TRIES = 32;
-const float MAX_DIST = 100.0; // spherical sets its own
+const float MAX_DIST = 100.0;
 const float HIT_DIST = 0.0001;
 // How many pixels away from a surface a ray may stop, at first and after a bounce.
 const float FIRST_PIXELS = 0.1;
@@ -14,7 +14,7 @@ const int MAX_LIFT_TRIES = 10;
 
 const int MAX_AIM_TRIES = 16;
 const float AIM_TOLERANCE = 0.001;
-const float MIN_LIGHT = 0.001; // dimmer light is left out
+const float MIN_LIGHT = 0.001;
 const float LIGHT_GLOW = 4.0;
 const float AMBIENT = 0.08;
 

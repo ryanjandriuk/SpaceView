@@ -1,4 +1,3 @@
-// Sol: moving up stretches x and shrinks y.
 uniform float u_radius;
 uniform sampler3D u_distance_table;
 uniform sampler3D u_start_table;
@@ -74,7 +73,6 @@ vec3 fromCoords(vec3 c)
     float sn, cn, dn, j, dj;
     jacobi(len, k, sn, cn, dn, j, dj);
 
-    // Halfway velocity.
     float s = sn / len, t = 1.0 + abs(z) * s, f = len / length(vec2(a.x + a.y, z * cn));
     vec2 pm = plusMinus(sn, cn, dn, k), v = vec2(dot(a.xy, pm), dot(a.yx, pm)) * 0.5;
     v *= z > 0.0 ? vec2(1.0 / t, f * f * t) : vec2(f * f * t, 1.0 / t);
@@ -169,7 +167,6 @@ vec3 solve(vec3 t, vec3 v, out vec3 start)
         v += dv;
         if (length(miss) > 3e-4 * min(1.0, size) && i < 7) continue;
 
-        // Back from halfway to the start.
         float dlen = dot(len_v, dv), dm = dot(m_v, dv);
         sn += sn_l * dlen + sn_m * dm;
         cn += cn_l * dlen + cn_m * dm;
@@ -206,7 +203,6 @@ vec4 lookUp(sampler3D table, vec3 g)
     return textureLod(table, (sqrt(min(g / TABLE_END, 1.0)) * (n - 1.0) + 0.5) / n, 0.0);
 }
 
-// A distance straight from the table, for marching. error is about how far off it can be.
 #define HAS_QUICK_DISTANCE
 float quickDistance(vec3 a, vec3 b, out float error)
 {

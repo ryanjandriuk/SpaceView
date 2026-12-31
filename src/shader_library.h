@@ -41,5 +41,5 @@ private:
         { "scenes", "spheres" },
     };
     std::map<Selection, GLuint> programs;
-    std::map<std::string, Tables> tables; // by space
+    std::map<std::string, Tables> tables;
 };

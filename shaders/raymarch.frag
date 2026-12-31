@@ -89,7 +89,6 @@ vec3 surfaceNormal(vec3 p)
     return gradient / max(length(gradient), 1e-9);
 }
 
-// Stops within the given number of pixels of a surface. near is how far that is.
 bool march(vec3 origin, vec3 v, float pixels, out vec3 p, out float t, out float near)
 {
     float rate = 0.0;

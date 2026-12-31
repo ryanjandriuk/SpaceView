@@ -1,4 +1,3 @@
-// x and y are the surface of a sphere, z is an ordinary line.
 uniform float u_radius;
 
 bool contains(vec3 a) { return length(a.xy) < 1e6; }
