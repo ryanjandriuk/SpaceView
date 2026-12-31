@@ -20,14 +20,56 @@ The `grid` scene from the same camera position. Only the space, rays or norm cha
 
 ## Build
 
-Requires Windows x64, CMake 3.20+, Visual Studio 2022 and OpenGL 3.3. The first build downloads GLFW,
-so it needs an internet connection.
+Requires CMake 3.20+, OpenGL 3.3 and a C++20 compiler with `std::format`, such as Visual Studio 2022,
+GCC 13+ or Clang 17+. The first build downloads GLFW, so it needs an internet connection.
+
+### Windows, Visual Studio
 
 ```
 cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 build\Release\SpaceView.exe
 ```
+
+### Windows, Ninja
+
+Run these in the "x64 Native Tools Command Prompt for VS 2022":
+
+```
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+build\SpaceView.exe
+```
+
+### Linux
+
+On Debian or Ubuntu, install the libraries GLFW needs first:
+
+```
+sudo apt install build-essential cmake libgl-dev libwayland-dev libxkbcommon-dev xorg-dev
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/SpaceView
+```
+
+### macOS
+
+Requires macOS 13.3+ and the Xcode command line tools:
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/SpaceView
+```
+
+### What has been tested
+
+| Platform | Status |
+|----------|--------|
+| Windows, Visual Studio 2022 | builds and runs |
+| Windows, Ninja with Visual Studio 2022 | builds and runs |
+| Linux, GCC 13 | the source compiles, but the steps above and the app are untested |
+| macOS | untested |
 
 ## Adding your own
 

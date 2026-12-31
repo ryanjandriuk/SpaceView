@@ -31,8 +31,8 @@ target_compile_definitions(SpaceView PRIVATE SPACEVIEW_SHADER_DIR="${CMAKE_CURRE
 
 target_include_directories(SpaceView SYSTEM PRIVATE third_party/glad/include)
 
-if(MSVC)
+if(WIN32)
     target_compile_definitions(SpaceView PRIVATE NOMINMAX)
 endif()
 
-target_link_libraries(SpaceView PRIVATE glfw OpenGL::GL)
+target_link_libraries(SpaceView PRIVATE glfw OpenGL::GL ${CMAKE_DL_LIBS})

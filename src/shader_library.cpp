@@ -1,3 +1,8 @@
+#ifdef _WIN32
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 #include "shader_library.h"
 #include <algorithm>
 #include <format>
@@ -12,6 +17,29 @@ namespace fs = std::filesystem;
 
 namespace
 {
+
+fs::path ExecutablePath()
+{
+#ifdef _WIN32
+    std::wstring path(32768, L'\0');
+    path.resize(GetModuleFileNameW(nullptr, path.data(), (DWORD)path.size()));
+    return path;
+#elif defined(__APPLE__)
+    char path[4096];
+    uint32_t size = sizeof(path);
+    return _NSGetExecutablePath(path, &size) == 0 ? path : "";
+#else
+    std::error_code error;
+    return fs::read_symlink("/proc/self/exe", error);
+#endif
+}
+
+fs::path FindShaderDir()
+{
+    fs::path beside_exe = ExecutablePath().parent_path() / "shaders";
+    std::error_code error;
+    return fs::is_directory(beside_exe, error) ? beside_exe : fs::path(SPACEVIEW_SHADER_DIR);
+}
 
 std::optional<std::string> ReadFile(const fs::path& path)
 {
@@ -108,6 +136,8 @@ std::vector<std::string> ListShaders(const fs::path& folder)
 }
 
 } // namespace
+
+const fs::path SHADER_DIR = FindShaderDir();
 
 bool ShaderLibrary::Load()
 {

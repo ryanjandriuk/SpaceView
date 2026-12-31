@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-inline const std::filesystem::path SHADER_DIR = SPACEVIEW_SHADER_DIR;
+extern const std::filesystem::path SHADER_DIR;
 
 // Order matters: later files can use functions from earlier ones.
 enum { SPACE, METRIC, RAYS, SCENE, COMPONENT_COUNT };
