@@ -6,7 +6,7 @@
 //   t doesn't have to measure distance. The marcher works out how far each step goes.
 //   Rays shouldn't double back sharply, or a step can jump over something.
 //
-// The vector space's add, scale, fromCoords and toCoords are available.
+// The space's add, scale, fromCoords and toCoords are available.
 vec3 ray(vec3 origin, vec3 v, float t)
 {
     float angle = 0.1 * t;

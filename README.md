@@ -1,7 +1,7 @@
 # SpaceView
 
 A GPU raymarcher that renders shapes in different three-dimensional spaces. You can change how
-distance is measured (the norm or metric), what adding and scaling mean (the vector space), the path
+distance is measured (the norm or metric), what adding and scaling mean (the space), the path
 light takes (the rays), and the shapes (the scene).
 
 ![A grid floor and two mirrored spheres in spherical space](images/hero.png)
@@ -38,7 +38,7 @@ app to load it. The file name is the name shown in the app. No rebuild or C++ ch
 |----------|------------|-------------|
 | norm | `shaders/metrics/example_norm.glsl` | Left / Right |
 | metric | `shaders/metrics/example_metric.glsl` | Left / Right |
-| vector space | `shaders/vector_spaces/example.glsl` | Tab |
+| space | `shaders/spaces/example.glsl` | Tab |
 | ray path | `shaders/rays/example.glsl` | F |
 | scene | `shaders/scenes/example.glsl` | C |
 
@@ -81,7 +81,7 @@ The curved spaces look best with `euclidean` and `geodesic`. Other norms can lea
 | Key | Action |
 |-----|--------|
 | Left / Right | previous / next norm or metric |
-| Tab | next vector space |
+| Tab | next space |
 | F | next ray path |
 | C | next scene |
 | Q / E | decrease / increase p in the `lp` norm |

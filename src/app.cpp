@@ -93,7 +93,7 @@ void App::OnKey(GLFWwindow* window, int key, int, int action, int)
     App& app = *static_cast<App*>(glfwGetWindowUserPointer(window));
     if (key == GLFW_KEY_RIGHT) app.shaders.Select(METRIC, 1);
     if (key == GLFW_KEY_LEFT) app.shaders.Select(METRIC, -1);
-    if (key == GLFW_KEY_TAB) app.shaders.Select(VECTOR_SPACE, 1);
+    if (key == GLFW_KEY_TAB) app.shaders.Select(SPACE, 1);
     if (key == GLFW_KEY_F) app.shaders.Select(RAYS, 1);
     if (key == GLFW_KEY_C) app.shaders.Select(SCENE, 1);
     if (key == GLFW_KEY_R) app.shaders.Load();
@@ -138,11 +138,11 @@ void App::HandleMouse()
 
 void App::UpdateTitle(GLuint program, int fps)
 {
-    Space space = shaders.SelectedSpace();
-    std::string label = space[SCENE] + ", " + space[METRIC];
+    Selection selection = shaders.CurrentSelection();
+    std::string label = selection[SCENE] + ", " + selection[METRIC];
     if (glGetUniformLocation(program, "u_p") != -1) label += std::format(" (p = {:.2f})", parameters.p);
-    label += " in " + space[VECTOR_SPACE];
+    label += " in " + selection[SPACE];
     if (glGetUniformLocation(program, "u_radius") != -1) label += std::format(" (radius = {:.2f})", parameters.radius);
-    label += ", " + space[RAYS] + " rays";
+    label += ", " + selection[RAYS] + " rays";
     glfwSetWindowTitle(window, std::format("SpaceView - {} - {} FPS", label, fps).c_str());
 }

@@ -131,10 +131,10 @@ bool ShaderLibrary::Load()
 
     if (!CurrentProgram())
     {
-        Space space = SelectedSpace();
-        if (old_programs.contains(space))
+        Selection selection = CurrentSelection();
+        if (old_programs.contains(selection))
         {
-            std::swap(programs[space], old_programs[space]);
+            std::swap(programs[selection], old_programs[selection]);
             std::swap(tables, old_tables);
         }
         else
@@ -143,7 +143,7 @@ bool ShaderLibrary::Load()
                 if (!CurrentProgram()) Select(i, 1);
         }
     }
-    for (const auto& [space, program] : old_programs) glDeleteProgram(program);
+    for (const auto& [selection, program] : old_programs) glDeleteProgram(program);
     for (const auto& [space, textures] : old_tables) glDeleteTextures(TABLE_COUNT, textures.data());
     return CurrentProgram() != 0;
 }
@@ -160,23 +160,23 @@ void ShaderLibrary::Select(int selected_component, int step)
     component.selected = component.names[component.index];
 }
 
-Space ShaderLibrary::SelectedSpace() const
+Selection ShaderLibrary::CurrentSelection() const
 {
-    Space space;
-    for (int i = 0; i < COMPONENT_COUNT; i++) space[i] = components[i].names[components[i].index];
-    return space;
+    Selection selection;
+    for (int i = 0; i < COMPONENT_COUNT; i++) selection[i] = components[i].names[components[i].index];
+    return selection;
 }
 
 GLuint ShaderLibrary::CurrentProgram()
 {
-    Space space = SelectedSpace();
-    auto it = programs.find(space);
-    if (it == programs.end()) it = programs.emplace(space, BuildProgram(space)).first;
-    if (tables.contains(space[VECTOR_SPACE])) BindTables(tables[space[VECTOR_SPACE]]);
+    Selection selection = CurrentSelection();
+    auto it = programs.find(selection);
+    if (it == programs.end()) it = programs.emplace(selection, BuildProgram(selection)).first;
+    if (tables.contains(selection[SPACE])) BindTables(tables[selection[SPACE]]);
     return it->second;
 }
 
-GLuint ShaderLibrary::BuildProgram(const Space& space)
+GLuint ShaderLibrary::BuildProgram(const Selection& selection)
 {
     auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
     auto config = ReadFile(SHADER_DIR / "config.glsl");
@@ -187,7 +187,7 @@ GLuint ShaderLibrary::BuildProgram(const Space& space)
     std::string name, files;
     for (int i = 0; i < COMPONENT_COUNT; i++)
     {
-        std::string file = components[i].folder + "/" + space[i] + ".glsl";
+        std::string file = components[i].folder + "/" + selection[i] + ".glsl";
         auto source = ReadFile(SHADER_DIR / file);
         if (!source) return 0;
 
@@ -205,7 +205,7 @@ GLuint ShaderLibrary::BuildProgram(const Space& space)
     if (program && UsesTables(program))
     {
         SetTableUniforms(program);
-        if (!LoadTables(space[VECTOR_SPACE]))
+        if (!LoadTables(selection[SPACE]))
         {
             glDeleteProgram(program);
             program = 0;
@@ -214,11 +214,11 @@ GLuint ShaderLibrary::BuildProgram(const Space& space)
     return program;
 }
 
-bool ShaderLibrary::LoadTables(const std::string& vector_space)
+bool ShaderLibrary::LoadTables(const std::string& space)
 {
-    if (tables.contains(vector_space)) return true;
+    if (tables.contains(space)) return true;
 
-    std::string file = components[VECTOR_SPACE].folder + "/" + vector_space + ".glsl";
+    std::string file = components[SPACE].folder + "/" + space + ".glsl";
     auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
     auto source = ReadFile(SHADER_DIR / file);
     auto main = ReadFile(SHADER_DIR / "table.frag");
@@ -226,7 +226,7 @@ bool ShaderLibrary::LoadTables(const std::string& vector_space)
 
     GLuint program = LinkProgram(*vertex_source, std::format("#version 330 core\n#line 1 1\n{}\n#line 1 0\n{}", *source, *main), "table.frag + " + file);
     if (!program) return false;
-    tables[vector_space] = CreateTables(program);
+    tables[space] = CreateTables(program);
     glDeleteProgram(program);
     return true;
 }
