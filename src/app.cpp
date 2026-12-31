@@ -94,7 +94,11 @@ void App::OnKey(GLFWwindow* window, int key, int, int action, int)
     App& app = *static_cast<App*>(glfwGetWindowUserPointer(window));
     if (key == GLFW_KEY_RIGHT) app.shaders.Select(METRIC, 1);
     if (key == GLFW_KEY_LEFT) app.shaders.Select(METRIC, -1);
-    if (key == GLFW_KEY_TAB) app.shaders.Select(SPACE, 1);
+    if (key == GLFW_KEY_TAB)
+    {
+        app.shaders.Select(SPACE, 1);
+        app.camera.Level();
+    }
     if (key == GLFW_KEY_F) app.shaders.Select(RAYS, 1);
     if (key == GLFW_KEY_C) app.shaders.Select(SCENE, 1);
     if (key == GLFW_KEY_R) app.shaders.Load();

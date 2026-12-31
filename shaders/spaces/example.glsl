@@ -1,5 +1,8 @@
 // Each component is a speed between -1 and 1, added as in special relativity.
 
+// Moving never turns the camera. Leave this out if the order of adding matters.
+#define SPACE_IS_FLAT
+
 // Which triples of numbers are points. Rays stop when they leave the space.
 bool contains(vec3 a) { return all(lessThan(abs(a), vec3(1.0))); }
 

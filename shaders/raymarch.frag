@@ -4,6 +4,7 @@ uniform mat3 u_camera;
 uniform float u_focal_length;
 uniform bool u_moving;
 uniform vec3 u_step;
+uniform mat3 u_frame;
 
 out vec4 frag_color;
 
@@ -215,18 +216,35 @@ vec3 trace(vec3 origin, vec3 v)
     return color / (1.0 - weight);
 }
 
-vec3 movedCamera()
+// Carries direction v along the geodesic from one point to another, without turning it (a pole ladder).
+vec3 carried(vec3 from, vec3 middle, vec3 to, vec3 v)
+{
+#ifdef SPACE_IS_FLAT
+    return v;
+#else
+    const float SIZE = 0.1; // larger is less exact, smaller loses precision
+    vec3 tip = add(from, fromCoords(SIZE * v));
+    vec3 across = add(tip, fromCoords(2.0 * toCoords(add(scale(-1.0, tip), middle))));
+    return toCoords(add(scale(-1.0, to), across)) / -SIZE;
+#endif
+}
+
+vec3 movedCamera(int pixel)
 {
     vec3 from = fromCoords(u_cam_pos);
     vec3 to = add(from, fromCoords(u_step));
-    return contains(from) && contains(to) ? toCoords(to) : u_cam_pos + u_step;
+    bool inside = contains(from) && contains(to);
+    if (pixel == 0) return inside ? toCoords(to) : u_cam_pos + u_step;
+
+    vec3 axis = u_frame[pixel - 1];
+    return inside ? carried(from, add(from, fromCoords(0.5 * u_step)), to, axis) : axis;
 }
 
 void main()
 {
     if (u_moving)
     {
-        frag_color = vec4(movedCamera(), 1.0);
+        frag_color = vec4(movedCamera(int(gl_FragCoord.x)), 1.0);
         return;
     }
 

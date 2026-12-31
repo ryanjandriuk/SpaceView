@@ -1,3 +1,5 @@
+#define SPACE_IS_FLAT
+
 bool contains(vec3 a) { return true; }
 
 vec3 add(vec3 a, vec3 b) { return a + b; }
