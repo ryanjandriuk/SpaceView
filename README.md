@@ -1,5 +1,7 @@
 # SpaceView
 
+[![Build](https://github.com/ryanjandriuk/SpaceView/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ryanjandriuk/SpaceView/actions/workflows/build.yml)
+
 A GPU raymarcher that renders shapes in different three-dimensional spaces. You can change how
 distance is measured (the norm or metric), what adding and scaling mean (the space), the path
 light takes (the rays), and the shapes (the scene).
