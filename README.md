@@ -73,8 +73,8 @@ cmake --build build
 |----------|--------|
 | Windows, Visual Studio 2022 | builds and runs |
 | Windows, Ninja with Visual Studio 2022 | builds and runs |
-| Linux, GCC 13 | the source compiles, but the steps above and the app are untested |
-| macOS | untested |
+| Linux, GCC 13 | builds, but running it is untested |
+| macOS | builds, but running it is untested |
 
 ## Adding your own
 
