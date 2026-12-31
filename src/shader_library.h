@@ -1,5 +1,6 @@
 #pragma once
 
+#include "tables.h"
 #include <glad/glad.h>
 #include <array>
 #include <filesystem>
@@ -30,7 +31,8 @@ private:
         size_t index = 0;
     };
 
-    GLuint BuildProgram(const Space& space) const;
+    GLuint BuildProgram(const Space& space);
+    bool LoadTables(const std::string& vector_space);
 
     Component components[COMPONENT_COUNT] = {
         { "vector_spaces", "standard" },
@@ -39,4 +41,5 @@ private:
         { "scenes", "spheres" },
     };
     std::map<Space, GLuint> programs;
+    std::map<std::string, Tables> tables; // by vector space
 };

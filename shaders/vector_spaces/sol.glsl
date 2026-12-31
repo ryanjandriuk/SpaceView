@@ -1,5 +1,7 @@
 // Sol: moving up stretches x and shrinks y.
 uniform float u_radius;
+uniform sampler3D u_distance_table;
+uniform sampler3D u_start_table;
 
 // Farther out than this, single precision runs out.
 bool contains(vec3 a) { return max(abs(a.x), abs(a.y)) < 1e5 * u_radius && abs(a.z) < 10.0 * u_radius; }
@@ -16,6 +18,12 @@ vec3 arsinh(vec3 v)
     vec3 a = abs(v), w = v * v;
     vec3 series = v * (1.0 - w * (1.0 / 6.0 - w * (3.0 / 40.0 - w * 5.0 / 112.0)));
     return mix(sign(v) * log(a + sqrt(1.0 + w)), series, lessThan(a, vec3(0.2)));
+}
+
+vec3 accurateSinh(vec3 v)
+{
+    vec3 e = exp(v), w = v * v;
+    return mix(0.5 * (e - 1.0 / e), v * (1.0 + w * (1.0 / 6.0 + w / 120.0)), lessThan(abs(v), vec3(0.2)));
 }
 
 // Jacobi's sn, cn, dn and j, the integral of (sn / dn)^2, at u for the parameter m = 1 - k. dj is the derivative of j by m.
@@ -91,7 +99,6 @@ float solPeriod(float k)
     return 3.141593 / a;
 }
 
-// Fitted constants. Newton's method in toCoords needs a start this close to stay on the shortest geodesic.
 vec3 solGuess(vec3 g, vec3 t)
 {
     vec3 g2 = g * g;
@@ -119,22 +126,8 @@ vec3 solGuess(vec3 g, vec3 t)
     return v * ((h.x + h.y - g.z) / length(v));
 }
 
-vec3 toCoords(vec3 a)
+vec3 solve(vec3 t, vec3 v, out vec3 start)
 {
-    bool flip = a.z < 0.0;
-    vec3 b = abs(flip ? a.yxz : a) / u_radius;
-    float height = 0.5 * b.z, e = exp(height);
-
-    // Seen from halfway up, the problem is symmetric in x and y.
-    float h2 = height * height, up = height < 0.2 ? height * (1.0 + h2 * (1.0 / 6.0 + h2 / 120.0)) : 0.5 * (e - 1.0 / e);
-    vec3 t = vec3(0.5 * b.x * e, 0.5 * b.y / e, up);
-
-    // Beyond this, distance grows with the log of x or y to within rounding.
-    float far = sinh(max(8.0, height + 4.0));
-    vec2 excess = log(max(t.xy / far, 1.0));
-    t.xy = min(t.xy, far);
-
-    vec3 v = max(solGuess(vec3(arsinh(t).xy, height), t), 1e-15), start;
     for (int i = 0; i < 8; i++)
     {
         float len = length(vec2(v.x + v.y, v.z));
@@ -189,7 +182,65 @@ vec3 toCoords(vec3 a)
         start = vec3(dot(v.xy, pm) * r, dot(v.yx, pm) * f * f / r, 2.0 * (v.z * cn * dn - s * (v.x - v.y) * (v.x + v.y)));
         break;
     }
+    return v;
+}
 
+// Both tables are laid out by the coordinates g = (arsinh(t.xy), height), finer near zero.
+const vec3 TABLE_END = vec3(14.0, 14.0, 10.0);
+
+// Beyond this, distance grows with the log of x or y to within rounding.
+float farAway(float height) { return max(8.0, height + 4.0); }
+
+vec4 tableEntry(int table, vec3 cell)
+{
+    vec3 g = max(cell * cell * TABLE_END, 1e-4), start;
+    vec2 near = min(g.xy, farAway(g.z)), excess = g.xy - near;
+    vec3 t = accurateSinh(vec3(near, g.z));
+    vec3 v = solve(t, max(solGuess(vec3(near, g.z), t), 1e-15), start);
+    return table == 0 ? vec4((length(v) + excess.x + excess.y) / length(g)) : vec4(v / vec3(g.xy, length(g)), 1.0);
+}
+
+vec4 lookUp(sampler3D table, vec3 g)
+{
+    float n = float(textureSize(table, 0).x);
+    return textureLod(table, (sqrt(min(g / TABLE_END, 1.0)) * (n - 1.0) + 0.5) / n, 0.0);
+}
+
+// A distance straight from the table, for marching. error is about how far off it can be.
+#define HAS_QUICK_DISTANCE
+float quickDistance(vec3 a, vec3 b, out float error)
+{
+    float e = exp(0.5 * (a.z + b.z) / u_radius);
+    vec3 t = abs(b - a) * (0.5 / u_radius);
+    t = b.z < a.z ? vec3(t.y / e, t.x * e, t.z) : vec3(t.x * e, t.y / e, t.z);
+    vec3 g = vec3(log(t.xy + sqrt(1.0 + t.xy * t.xy)), t.z);
+    vec2 excess = max(g.xy - TABLE_END.xy, 0.0);
+    g.xy -= excess;
+    float size = length(g), d = 2.0 * u_radius * (size * lookUp(u_distance_table, g).r + excess.x + excess.y);
+    error = min(0.0001 * size, 0.0002) * d;
+    return d;
+}
+
+vec3 toCoords(vec3 a)
+{
+    bool flip = a.z < 0.0;
+    vec3 b = abs(flip ? a.yxz : a) / u_radius;
+    float height = 0.5 * b.z, e = exp(height);
+
+    // Seen from halfway up, the problem is symmetric in x and y.
+    vec3 t = vec3(0.5 * b.x * e, 0.5 * b.y / e, accurateSinh(vec3(height)).z);
+    float far = sinh(farAway(height));
+    vec2 excess = log(max(t.xy / far, 1.0));
+    t.xy = min(t.xy, far);
+
+    vec3 g = vec3(arsinh(t).xy, height), start;
+#ifdef METRIC_IS_NORM
+    vec3 v = lookUp(u_start_table, g).xyz * vec3(g.xy, length(g));
+#else
+    // The table would make metrics that aren't norms take over ten seconds to compile.
+    vec3 v = solGuess(g, t);
+#endif
+    v = solve(t, max(v, 1e-15), start);
     start *= 2.0 * u_radius * (length(v) + excess.x + excess.y) / length(start);
     if (flip) start = vec3(start.yx, -start.z);
     return mix(start, -start, bvec3(a.x < 0.0, a.y < 0.0, false));

@@ -67,7 +67,7 @@ If it looks wrong:
 | `s2xr` | spherical horizontally, flat vertically (S²×R) |
 | `nil` | going around a loop changes your height (Nil geometry) |
 | `sl2r` | like `nil`, but hyperbolic horizontally (SL₂R geometry) |
-| `sol` | going up stretches one direction and shrinks the other (Sol geometry); slow |
+| `sol` | going up stretches one direction and shrinks the other (Sol geometry) |
 
 | Rays | Path |
 |------|------|

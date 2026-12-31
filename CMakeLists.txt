@@ -21,6 +21,7 @@ add_executable(SpaceView
     src/main.cpp
     src/renderer.cpp
     src/shader_library.cpp
+    src/tables.cpp
     third_party/glad/src/glad.c
 )
 

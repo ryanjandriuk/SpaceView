@@ -39,12 +39,41 @@ GLuint CompileShader(GLenum type, const std::string& source, const std::string& 
     {
         char log[4096];
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        std::cerr << name << " failed to compile (0 is raymarch.frag, 1 to 4 are the files above, 5 is common.glsl, 6 is config.glsl):\n"
+        std::cerr << name << " failed to compile (0 is the .frag file, 1 to 4 are the files above, 5 is common.glsl, 6 is config.glsl):\n"
                   << log << '\n';
         glDeleteShader(shader);
         return 0;
     }
     return shader;
+}
+
+GLuint LinkProgram(const std::string& vertex_source, const std::string& fragment_source, const std::string& name)
+{
+    GLuint vertex = CompileShader(GL_VERTEX_SHADER, vertex_source, "raymarch.vert");
+    GLuint fragment = CompileShader(GL_FRAGMENT_SHADER, fragment_source, name);
+
+    GLuint program = 0;
+    if (vertex && fragment)
+    {
+        program = glCreateProgram();
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment);
+        glLinkProgram(program);
+
+        GLint ok;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok)
+        {
+            char log[4096];
+            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+            std::cerr << name << " failed to link:\n" << log << '\n';
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    return program;
 }
 
 std::string StripComments(const std::string& source)
@@ -90,6 +119,7 @@ bool ShaderLibrary::Load()
     }
 
     auto old_programs = std::exchange(programs, {});
+    auto old_tables = std::exchange(tables, {});
     for (int i = 0; i < COMPONENT_COUNT; i++)
     {
         Component& component = components[i];
@@ -105,6 +135,7 @@ bool ShaderLibrary::Load()
         if (old_programs.contains(space))
         {
             std::swap(programs[space], old_programs[space]);
+            std::swap(tables, old_tables);
         }
         else
         {
@@ -113,6 +144,7 @@ bool ShaderLibrary::Load()
         }
     }
     for (const auto& [space, program] : old_programs) glDeleteProgram(program);
+    for (const auto& [space, textures] : old_tables) glDeleteTextures(TABLE_COUNT, textures.data());
     return CurrentProgram() != 0;
 }
 
@@ -140,10 +172,11 @@ GLuint ShaderLibrary::CurrentProgram()
     Space space = SelectedSpace();
     auto it = programs.find(space);
     if (it == programs.end()) it = programs.emplace(space, BuildProgram(space)).first;
+    if (tables.contains(space[VECTOR_SPACE])) BindTables(tables[space[VECTOR_SPACE]]);
     return it->second;
 }
 
-GLuint ShaderLibrary::BuildProgram(const Space& space) const
+GLuint ShaderLibrary::BuildProgram(const Space& space)
 {
     auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
     auto config = ReadFile(SHADER_DIR / "config.glsl");
@@ -168,29 +201,32 @@ GLuint ShaderLibrary::BuildProgram(const Space& space) const
     if (!std::regex_search(StripComments(files), std::regex(R"(\bfloat\s+metric\s*\()"))) fragment += "#define METRIC_IS_NORM\n";
     fragment += std::format("#line 1 {}\n{}\n", COMPONENT_COUNT + 2, *config) + files;
 
-    GLuint vertex = CompileShader(GL_VERTEX_SHADER, *vertex_source, "raymarch.vert");
-    GLuint fragment_shader = CompileShader(GL_FRAGMENT_SHADER, fragment, name);
-
-    GLuint program = 0;
-    if (vertex && fragment_shader)
+    GLuint program = LinkProgram(*vertex_source, fragment, name);
+    if (program && UsesTables(program))
     {
-        program = glCreateProgram();
-        glAttachShader(program, vertex);
-        glAttachShader(program, fragment_shader);
-        glLinkProgram(program);
-
-        GLint ok;
-        glGetProgramiv(program, GL_LINK_STATUS, &ok);
-        if (!ok)
+        SetTableUniforms(program);
+        if (!LoadTables(space[VECTOR_SPACE]))
         {
-            char log[4096];
-            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-            std::cerr << name << " failed to link:\n" << log << '\n';
             glDeleteProgram(program);
             program = 0;
         }
     }
-    glDeleteShader(vertex);
-    glDeleteShader(fragment_shader);
     return program;
+}
+
+bool ShaderLibrary::LoadTables(const std::string& vector_space)
+{
+    if (tables.contains(vector_space)) return true;
+
+    std::string file = components[VECTOR_SPACE].folder + "/" + vector_space + ".glsl";
+    auto vertex_source = ReadFile(SHADER_DIR / "raymarch.vert");
+    auto source = ReadFile(SHADER_DIR / file);
+    auto main = ReadFile(SHADER_DIR / "table.frag");
+    if (!vertex_source || !source || !main) return false;
+
+    GLuint program = LinkProgram(*vertex_source, std::format("#version 330 core\n#line 1 1\n{}\n#line 1 0\n{}", *source, *main), "table.frag + " + file);
+    if (!program) return false;
+    tables[vector_space] = CreateTables(program);
+    glDeleteProgram(program);
+    return true;
 }

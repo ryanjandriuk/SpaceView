@@ -35,6 +35,10 @@ bool App::Start()
         return false;
     }
 
+    GLuint vertex_array;
+    glGenVertexArrays(1, &vertex_array);
+    glBindVertexArray(vertex_array);
+
     if (!shaders.Load())
     {
         std::cerr << "No usable shaders in " << SHADER_DIR << '\n';
@@ -45,11 +49,6 @@ bool App::Start()
     glfwSetMouseButtonCallback(window, OnMouseButton);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
     glfwSwapInterval(vsync);
-
-    // Core profile requires a bound vertex array even though the shader reads no vertex data.
-    GLuint vertex_array;
-    glGenVertexArrays(1, &vertex_array);
-    glBindVertexArray(vertex_array);
 
     move_framebuffer = CreateMoveFramebuffer();
     return true;
