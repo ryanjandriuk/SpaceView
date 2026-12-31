@@ -13,9 +13,9 @@ The `grid` scene from the same camera position. Only the space, rays or norm cha
 | ![Flat grid](images/flat.png) | ![Grid in hyperbolic space](images/hyperbolic.png) | ![Grid in spherical space](images/spherical.png) |
 | `standard`, `euclidean`, `geodesic` | `hyperbolic`, `euclidean`, `geodesic` | `spherical`, `euclidean`, `geodesic` |
 
-| Falling light | Chebyshev norm | Dodecahedron norm |
+| Falling rays | Chebyshev norm | Dodecahedron norm |
 |:---:|:---:|:---:|
-| ![Grid seen with falling light](images/falling.png) | ![Grid with the Chebyshev norm](images/chebyshev.png) | ![Grid with the dodecahedron norm](images/dodecahedron.png) |
+| ![Grid seen with falling rays](images/falling.png) | ![Grid with the Chebyshev norm](images/chebyshev.png) | ![Grid with the dodecahedron norm](images/dodecahedron.png) |
 | `standard`, `euclidean`, `falling` | `standard`, `chebyshev`, `geodesic` | `standard`, `dodecahedron`, `geodesic` |
 
 ## Build
